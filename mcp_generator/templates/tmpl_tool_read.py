@@ -10,12 +10,11 @@ TOOL_TEMPLATE_READ = '''"""
 
 --------------------------------------------------------------------------------
 """
-import json
 import mistapi
 from fastmcp import Context
 from fastmcp.exceptions import ToolError
 from mistmcp.request_processor import get_apisession
-from mistmcp.response_processor import process_response
+from mistmcp.response_processor import process_response, handle_network_error
 from mistmcp.response_formatter import format_response
 from mistmcp.server import mcp
 from mistmcp.logger import logger
@@ -26,25 +25,27 @@ from mistmcp.logger import logger
 
 
 @mcp.tool(
-    name = "{operationId}",
+    name = "mist_{operationId}",
     description = """{description}""",
     tags = {{"{tag}"}},
     annotations = {{
-        "title": "{operationId}",
+        "title": "{title}",
         "readOnlyHint": {readOnlyHint},
         "destructiveHint": {destructiveHint},
         "openWorldHint": True,
+        "idempotentHint": True,
     }},
 )
 async def {operationId}(
-    {parameters}    ctx: Context|None = None,
+    {parameters}
     ) -> dict | list | str:
     \"\"\"{description}\"\"\"
 
     logger.debug("Tool {operationId} called")
-    
-    apisession, response_format = get_apisession()
-    
+    logger.debug({input_parameters})
+
+    apisession, response_format = await get_apisession()
+
     {request}
 
     return format_response(response, response_format)

@@ -10,12 +10,11 @@ TOOL_TEMPLATE_WRITE = '''"""
 
 --------------------------------------------------------------------------------
 """
-import json
 import mistapi
 from fastmcp import Context
 from fastmcp.exceptions import ToolError
 from mistmcp.request_processor import get_apisession
-from mistmcp.response_processor import process_response
+from mistmcp.response_processor import process_response, handle_network_error
 from mistmcp.response_formatter import format_response
 
 from mistmcp.elicitation_processor import config_elicitation_handler
@@ -28,29 +27,31 @@ from mistmcp.logger import logger
 
 
 @mcp.tool(
-    name = "{operationId}",
+    name = "mist_{operationId}",
     description = """{description}""",
     tags = {{"{tag}"}},
     annotations = {{
-        "title": "{operationId}",
+        "title": "{title}",
         "readOnlyHint": {readOnlyHint},
         "destructiveHint": {destructiveHint},
         "openWorldHint": True,
+        "idempotentHint": True,
     }},
 )
 async def {operationId}(
-    {parameters}    ctx: Context|None = None,
+    {parameters}    ctx: Context,
     ) -> dict | list | str:
     \"\"\"{description}\"\"\"
 
     logger.debug("Tool {operationId} called")
-
-    apisession, response_format = get_apisession()
+    logger.debug({input_parameters})
     
+    apisession, response_format = await get_apisession()
+
     action_wording = "create a new"
     if object_id:
         action_wording = "update an existing"
-    
+
     if ctx:
         try:
             elicitation_response = await config_elicitation_handler(
@@ -69,8 +70,8 @@ async def {operationId}(
                     ),
                 }}
             ) from exc
-        
-        
+
+
         if elicitation_response.action == "decline":
             return {{"message": "Action declined by user."}}
         elif elicitation_response.action == "cancel":

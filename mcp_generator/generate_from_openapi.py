@@ -39,14 +39,19 @@ from typing import Dict, List
 import yaml
 
 # Import template strings for code generation
-from templates.tmpl_device_configuration import DEVICE_CONFIGURATION_TEMPLATE
-from templates.tmpl_get_object_schema import GET_OBJECT_SCHEMA_TEMPLATE
+from templates.tmpl_get_configuration_object_schema import (
+    GET_CONFIGURATION_OBJECT_SCHEMA_TEMPLATE,
+)
+from templates.tmpl_get_configuration_objets import (
+    GET_CONFIGURATION_OBJECTS_OPERATION_IDS,
+    GET_CONFIGURATION_OBJECTS_TEMPLATE,
+)
 from templates.tmpl_getnextpage import GET_NEXT_PAGE_TEMPLATE
 from templates.tmpl_helper import TOOLS_HELPER
 from templates.tmpl_init import INIT_TEMPLATE
 from templates.tmpl_req import REQ_OPTIMIZED_TEMPLATE, REQ_TEMPLATE
-from templates.tmpl_site_configuration import SITE_CONFIGURATION_TEMPLATE
 from templates.tmpl_tool_read import TOOL_TEMPLATE_READ
+from templates.tmpl_tool_search_device import TOOL_TEMPLATE_SEARCH_DEVICE
 from templates.tmpl_tool_write import TOOL_TEMPLATE_WRITE
 from templates.tmpl_tool_write_delete import TOOL_TEMPLATE_WRITE_DELETE
 
@@ -67,29 +72,33 @@ OPENAPI_PATH = (
 SCHEMAS_CONFIG_PATH = Path(os.path.join(DIR_PATH, "schemas_config.yaml"))
 SCHEMAS_DATA_OUTPUT_PATH = Path(
     os.path.join(
-        DIR_PATH, "../src/mistmcp/tools/configuration/schemas_data.py")
+        DIR_PATH, "../src/mistmcp/tools/schemas_data.py")
 )
 # List of custom tools to generate (not directly from OpenAPI)
 CUSTOM_TOOLS = [
     {
-        "name": "getSiteConfiguration",
-        "template": SITE_CONFIGURATION_TEMPLATE,
-        "tag": "configuration",
+        "name": "search_device",
+        "template": TOOL_TEMPLATE_SEARCH_DEVICE,
+        "tag": "devices",
+        "operation_ids": ["searchOrgInventory"]
     },
     {
-        "name": "getDeviceConfiguration",
-        "template": DEVICE_CONFIGURATION_TEMPLATE,
+        "name": "get_configuration_objects",
+        "template": GET_CONFIGURATION_OBJECTS_TEMPLATE,
         "tag": "configuration",
+        "operation_ids": GET_CONFIGURATION_OBJECTS_OPERATION_IDS
     },
     {
-        "name": "getObjectSchema",
-        "template": GET_OBJECT_SCHEMA_TEMPLATE,
+        "name": "get_configuration_object_schema",
+        "template": GET_CONFIGURATION_OBJECT_SCHEMA_TEMPLATE,
         "tag": "configuration",
+        "operation_ids": []
     },
     {
-        "name": "getNextPage",
+        "name": "get_next_page",
         "template": GET_NEXT_PAGE_TEMPLATE,
         "tag": "info",
+        "operation_ids": []
     },
 ]
 # Global read-only hint for tool generation
@@ -174,17 +183,14 @@ COMMON_PARAM_SHORT_DESCRIPTIONS = {
 def snake_case(s: str) -> str:
     return s.lower().replace(" ", "_").replace("-", "_")
 
-# Convert operation ID to PascalCase class name
-
-
-def class_name_from_operation_id(operation_id: str) -> str:
-    return "".join(word.capitalize() for word in operation_id.split("_"))
-
 # ---------------------------------------------------------------------------
 # PARAMETER PROCESSING FUNCTIONS
 # ---------------------------------------------------------------------------
 
 
+def camel_to_snake(name):
+    s1 = re.sub(r'(.)([A-Z][a-z]+)', r'\1_\2', name)
+    return re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', s1).lower()
 ########
 # Parameter Processing Functions
 
@@ -281,7 +287,7 @@ def _process_params(
             if r_tmp:
                 description = re.sub(r, f"`{r_tmp[0]}`", description)
             cleaned_description = description.replace(
-                '"', "'").replace("\n", " ")
+                '"', "'")  # .replace("\n", " ")
             annotations.append(f'description="""{cleaned_description}"""')
         elif tmp_param["name"].endswith("_id"):
             _add_import(imports, "pydantic", "Field")
@@ -346,7 +352,7 @@ def _process_params(
                     tmp_default = f" = {tmp_param['name'].capitalize()}.{tmp_param['default'].upper()}"
                     tmp_mistapi_parameters = f"            {tmp_param['name']}={tmp_param['name']}.value if {tmp_param['name']} else {tmp_param['name'].capitalize()}.{tmp_param['default'].upper()}.value,\n"
                 elif force_default:
-                    tmp_default = f" = {tmp_param['name'].capitalize()}.NONE"
+                    # tmp_default = f" = {tmp_param['name'].capitalize()}.NONE"
                     tmp_mistapi_parameters = f"            {tmp_param['name']}={tmp_param['name']}.value if {tmp_param['name']} else None,\n"
                 else:
                     tmp_mistapi_parameters = (
@@ -383,12 +389,14 @@ def _process_params(
                 if annotations:
                     annotations.append(f"default={tmp_param['default']}")
             else:
-                _add_import(imports, "typing", "Optional")
-                tmp_type = f"Optional[{tmp_type} | None]"
-                tmp_default = " = None"
-        elif not tmp_param["required"]:
-            _add_import(imports, "typing", "Optional")
-            tmp_type = f"Optional[{tmp_type} | None]"
+                # Optional param without a default: inject default=None into Field
+                # instead of wrapping in Optional[X] to avoid anyOf in the JSON schema.
+                # Pydantic v2 does not validate defaults, so None flows through safely.
+                _add_import(imports, "pydantic", "Field")
+                _add_import(imports, "typing", "Annotated")
+                annotations.append("default=None")
+        # When tmp_default is already set (e.g. enum with default), no Optional
+        # wrapper is needed — the existing default already makes the param optional.
 
         # Add annotations to type
         if annotations:
@@ -536,11 +544,12 @@ def _gen_tools_custom(
     func_tmpl = func_data["template"]
     func_tag = func_data.get("tag", "untagged")
 
-    tag_dir = OUTPUT_DIR / snake_case(func_tag)
-    tag_dir.mkdir(parents=True, exist_ok=True)
-    init_file = tag_dir / "__init__.py"
-    init_file.write_text("", encoding="utf-8")
-    tool_file = tag_dir / f"{snake_case(func_name)}.py"
+    # tag_dir = OUTPUT_DIR / snake_case(func_tag)
+    # tag_dir.mkdir(parents=True, exist_ok=True)
+    # init_file = tag_dir / "__init__.py"
+    # init_file.write_text("", encoding="utf-8")
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    tool_file = OUTPUT_DIR / f"{snake_case(func_name)}.py"
     tool_file.write_text(func_tmpl, encoding="utf-8")
     tag_to_tools.setdefault(func_tag, []).append(str(tool_file))
 
@@ -564,7 +573,7 @@ def _gen_tools_custom(
     )
     # root_tag_defs
     root_tag_defs[snake_case(snake_case(func_tag))
-                  ]["tools"].append(func_name)
+                  ]["tools"].append(f"mist_{func_name}")
 
 
 def _gen_tools_additional_required_parameters(parameters: list, match_name: str = "object_type") -> str:
@@ -578,9 +587,24 @@ def _gen_tools_additional_required_parameters(parameters: list, match_name: str 
                 additional_parameters += "            raise ToolError(\n"
                 additional_parameters += "                {\n"
                 additional_parameters += "                    'status_code': 400,\n"
-                additional_parameters += f"                    'message': '`{param_name}` parameter is required when `{match_name}` is \"{value}\".',\n"
+                additional_parameters += f"                    'message': '`{param_name}` parameter is required when `{required_if_match_name}` is \"{value}\".',\n"
                 additional_parameters += "            }\n"
                 additional_parameters += "        )\n\n"
+        for only_if_match_name, only_if_values in param.get("only_if", {}).items():
+            only_if_values_str = ""
+            if isinstance(only_if_values, list):
+                if len(only_if_values) == 1:
+                    only_if_values_str = f"is \"{only_if_values[0]}\""
+                else:
+                    only_if_values_str = "is in " + \
+                        ", ".join([f'"{v}"' for v in only_if_values])
+            additional_parameters += f"\n    if {param_name} and {only_if_match_name}.value not in {only_if_values}:\n"
+            additional_parameters += "        raise ToolError(\n"
+            additional_parameters += "            {\n"
+            additional_parameters += "                'status_code': 400,\n"
+            additional_parameters += f"                'message': '`{param_name}` parameter can only be used when `{only_if_match_name}` {only_if_values_str}.',\n"
+            additional_parameters += "            }\n"
+            additional_parameters += "        )\n\n"
     return additional_parameters
 
 
@@ -626,11 +650,10 @@ def _gen_tools_read(details: dict, func_data: dict, processed_operation_ids: lis
             request += (
                 f"                response = {details['list'].get('function', '')}\n"
                 f"                await process_response(response)\n"
-                f"                data = {{\n"
-                f"                    item.get('{reduce_attribute}'): item.get('id')\n"
-                f"                    for item in response.data\n"
-                f"                    if item.get('{reduce_attribute}')\n"
-                f"                }}\n"
+                f"                data = [\n"
+                f"                  {{'{reduce_attribute}': item.get('{reduce_attribute}'), 'id': item.get('id')}}\n"
+                f"                  for item in response.data if item.get('{reduce_attribute}')\n"
+                f"                ]\n"
                 f"                response.data = data\n"
             )
             processed_operation_ids.append(
@@ -689,7 +712,6 @@ def _gen_tools_write(details: dict, func_data: dict, processed_operation_ids: li
                 f"            if {func_data.get('if_filter', 'object_id')}:\n"
                 f"                response = {value.get('function', '')}\n"
                 f"                await process_response(response)\n"
-                f"                data = response.data\n"
             )
             processed_operation_ids.append(
                 value.get("operationId", "").lower()
@@ -699,7 +721,6 @@ def _gen_tools_write(details: dict, func_data: dict, processed_operation_ids: li
                 f"            else:\n"
                 f"                response = {value.get('function', '')}\n"
                 f"                await process_response(response)\n"
-                f"                data = response.data\n"
             )
             processed_operation_ids.append(
                 value.get("operationId", "").lower()
@@ -717,7 +738,6 @@ def _gen_tools_write_delete(details: dict, func_data: dict, processed_operation_
                 f"            if {func_data.get('if_filter', 'action_type')}.value == \"{key}\":\n"
                 f"                response = {value.get('function', '')}\n"
                 f"                await process_response(response)\n"
-                f"                data = response.data\n"
             )
             processed_operation_ids.append(
                 value.get("operationId", "").lower()
@@ -727,7 +747,6 @@ def _gen_tools_write_delete(details: dict, func_data: dict, processed_operation_
                 f"            else:\n"
                 f"                response = {value.get('function', '')}\n"
                 f"                await process_response(response)\n"
-                f"                data = response.data\n"
             )
             processed_operation_ids.append(
                 value.get("operationId", "").lower()
@@ -737,7 +756,6 @@ def _gen_tools_write_delete(details: dict, func_data: dict, processed_operation_
                 f"            elif {func_data.get('if_filter', 'action_type')}.value == \"{key}\":\n"
                 f"                response = {value.get('function', '')}\n"
                 f"                await process_response(response)\n"
-                f"                data = response.data\n"
             )
             processed_operation_ids.append(
                 value.get("operationId", "").lower()
@@ -778,41 +796,69 @@ def _gen_tools_optim(
 
         # If match_name is specified, set up object_type and required parameter checks
         if func_data.get("match_name"):
-            request += f"    object_type = {func_data.get('match_name')}\n"
+            if func_data.get("match_name") != "object_type":
+                request += f"    object_type = {func_data.get('match_name')}\n"
             # Add code to check for additional required parameters
             request += _gen_tools_additional_required_parameters(
                 func_data.get("parameters", []))
-
-        # Start match-case block for object_type
-        request += "    match object_type.value:\n"
-
-        # For each possible object_type, generate the case block
-        for object_type, details in func_data.get("requests", {}).items():
-            enums_optim.append(object_type)  # Collect enum value
-            request += f"        case '{object_type}':\n"
+        if len(func_data.get("requests", {}).keys()) == 1:
+            # Single case optimization: no need for match-case, just execute the single request
+            single_request_details = next(
+                iter(func_data.get("requests", {}).values()))
             if func_data.get("read_only_hint") is True:
-                request += _gen_tools_read(details,
+                request += _gen_tools_read(single_request_details,
                                            func_data, processed_operation_ids)
             elif func_data.get("read_only_hint") is False and func_data.get("destructive_hint") is False:
-                request += _gen_tools_write(details,
+                request += _gen_tools_write(single_request_details,
                                             func_data, processed_operation_ids)
             elif func_data.get("read_only_hint") is False and func_data.get("destructive_hint") is True:
-                request += _gen_tools_write_delete(details,
+                request += _gen_tools_write_delete(single_request_details,
                                                    func_data, processed_operation_ids)
+        else:
+            # Start match-case block for object_type
+            request += "    match object_type.value:\n"
 
-        # Add default case for invalid object_type
-        request += f"""
+            # For each possible object_type, generate the case block
+            for object_type, details in func_data.get("requests", {}).items():
+                enums_optim.append(object_type)  # Collect enum value
+                request += f"        case '{object_type}':\n"
+                if func_data.get("read_only_hint") is True:
+                    request += _gen_tools_read(details,
+                                               func_data, processed_operation_ids)
+                elif func_data.get("read_only_hint") is False and func_data.get("destructive_hint") is False:
+                    request += _gen_tools_write(details,
+                                                func_data, processed_operation_ids)
+                elif func_data.get("read_only_hint") is False and func_data.get("destructive_hint") is True:
+                    request += _gen_tools_write_delete(details,
+                                                       func_data, processed_operation_ids)
+
+            # Add default case for invalid object_type
+            request += f"""
         case _:
             raise ToolError({{
                 "status_code": 400,
                 "message": f"Invalid object_type: {{object_type.value}}. Valid values are: {{[e.value for e in {match_name.capitalize()}]}}",
             }})
-            """
+                """
     if request:
         # Update enum values for the match parameter
         for param in func_data.get("parameters", []):
             if match_name and param.get("name") == match_name:
                 param["schema"]["enum"] = enums_optim
+
+        # Wrap consolidation request in try-except for network error handling
+        indented = "\n".join(
+            "    " + line if line.strip() else ""
+            for line in request.lstrip("\n").splitlines()
+        )
+        request = (
+            "\n    try:\n"
+            + indented + "\n"
+            + "    except ToolError:\n"
+            + "        raise\n"
+            + "    except Exception as _exc:\n"
+            + "        await handle_network_error(_exc)\n"
+        )
 
         # Generate parameter and import code for the tool
         imports, models, enums, parameters, _ = (
@@ -825,56 +871,69 @@ def _gen_tools_optim(
             )
         )
 
+        input_parameters = "\"Input Parameters: "
+        i = 0
+        for param in func_data.get('parameters', []):
+            if i > 0:
+                input_parameters += ", "
+            input_parameters += f"{param.get('name')}: %s"
+            i += 1
+        input_parameters += f"\", {', '.join([param.get('name') for param in func_data.get('parameters', [])])}"
+
         # Select the template based on hints
         if func_data.get("read_only_hint") is True:
             tool_code = TOOL_TEMPLATE_READ.format(
-                class_name=func_name.capitalize(),
                 imports=imports,
                 models=models,
                 enums=enums,
-                operationId=func_name,
-                description=description.replace("\n", ""),
+                operationId=camel_to_snake(func_name),
+                title=camel_to_snake(func_name).replace("_", " ").capitalize(),
+                description=description,
                 tag=tag,
                 readOnlyHint=func_data.get("read_only_hint", False),
                 destructiveHint=func_data.get("destructive_hint", True),
                 parameters=parameters,
+                input_parameters=input_parameters,
                 request=request,
             )
         elif func_data.get("destructive_hint") is False:
             tool_code = TOOL_TEMPLATE_WRITE.format(
-                class_name=func_name.capitalize(),
                 imports=imports,
                 models=models,
                 enums=enums,
-                operationId=func_name,
-                description=description.replace("\n", ""),
+                operationId=camel_to_snake(func_name),
+                title=camel_to_snake(func_name).replace("_", " ").capitalize(),
+                description=description,
                 tag=tag,
                 readOnlyHint=func_data.get("read_only_hint", True),
                 destructiveHint=func_data.get("destructive_hint", True),
                 parameters=parameters,
+                input_parameters=input_parameters,
                 request=request,
             )
         else:
             tool_code = TOOL_TEMPLATE_WRITE_DELETE.format(
-                class_name=func_name.capitalize(),
                 imports=imports,
                 models=models,
                 enums=enums,
-                operationId=func_name,
-                description=description.replace("\n", ""),
+                operationId=camel_to_snake(func_name),
+                title=camel_to_snake(func_name).replace("_", " ").capitalize(),
+                description=description,
                 tag=tag,
                 readOnlyHint=func_data.get("read_only_hint", True),
                 destructiveHint=func_data.get("destructive_hint", False),
                 parameters=parameters,
+                input_parameters=input_parameters,
                 request=request,
             )
 
         # Create directory and files for the tool
-        tag_dir = OUTPUT_DIR / snake_case(tag)
-        tag_dir.mkdir(parents=True, exist_ok=True)
-        init_file = tag_dir / "__init__.py"
-        init_file.write_text("", encoding="utf-8")
-        tool_file = tag_dir / f"{snake_case(func_name)}.py"
+        # tag_dir = OUTPUT_DIR / snake_case(tag)
+        # tag_dir.mkdir(parents=True, exist_ok=True)
+        # init_file = tag_dir / "__init__.py"
+        # init_file.write_text("", encoding="utf-8")
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        tool_file = OUTPUT_DIR / f"{snake_case(func_name)}.py"
         tool_file.write_text(tool_code, encoding="utf-8")
         tag_to_tools.setdefault(tag, []).append(str(tool_file))
 
@@ -901,7 +960,7 @@ def _gen_tools_optim(
         )
         # Add tool to tag definition
         root_tag_defs[snake_case(snake_case(tag))
-                      ]["tools"].append(func_name)
+                      ]["tools"].append(f"mist_{func_name}")
 
 
 def _gen_tools_openapi(
@@ -1012,11 +1071,11 @@ def _gen_tools_openapi(
             request = REQ_TEMPLATE.format(request=mistapi_request)
 
         tool_code = TOOL_TEMPLATE_READ.format(
-            class_name=operation_id.capitalize(),
             imports=imports,
             models=models,
             enums=enums,
-            operationId=operation_id,
+            operationId=camel_to_snake(operation_id),
+            title=camel_to_snake(operation_id).replace("_", " ").capitalize(),
             description=description.replace("\n", ""),
             tag=tag,
             readOnlyHint=read_only_hint,
@@ -1025,11 +1084,12 @@ def _gen_tools_openapi(
             request=request,
         )
 
-        tag_dir = OUTPUT_DIR / snake_case(tag)
-        tag_dir.mkdir(parents=True, exist_ok=True)
-        init_file = tag_dir / "__init__.py"
-        init_file.write_text("", encoding="utf-8")
-        tool_file = tag_dir / f"{snake_case(operation_id)}.py"
+        # tag_dir = OUTPUT_DIR / snake_case(tag)
+        # tag_dir.mkdir(parents=True, exist_ok=True)
+        # init_file = tag_dir / "__init__.py"
+        # init_file.write_text("", encoding="utf-8")
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        tool_file = OUTPUT_DIR / f"{camel_to_snake(operation_id)}.py"
         tool_file.write_text(tool_code)
         tag_to_tools.setdefault(tag, []).append(str(tool_file))
 
@@ -1055,8 +1115,8 @@ def _gen_tools_openapi(
             f"TOOL_REMOVE_FCT.append({snake_case(operation_id)}.remove_tool)"
         )
         # root_tag_defs
-        root_tag_defs[snake_case(snake_case(tag))
-                      ]["tools"].append(operation_id)
+        root_tag_defs[snake_case(tag)]["tools"].append(
+            f"mist_{camel_to_snake(operation_id)}")
 
 
 # ---------------------------------------------------------------------------
@@ -1074,6 +1134,8 @@ def main(openapi_paths, openapi_tags, openapi_parameters, openapi_schemas) -> No
 
     # Generate custom tools (not from OpenAPI)
     for func in CUSTOM_TOOLS:
+        processed_operation_ids.extend(
+            [op_id.lower() for op_id in func["operation_ids"]])
         _gen_tools_custom(
             func,
             tag_to_tools,
@@ -1086,7 +1148,7 @@ def main(openapi_paths, openapi_tags, openapi_parameters, openapi_schemas) -> No
     # Generate optimized tools (consolidated or special-case tools)
     for func_name, func_data in OPTIMIZED_TOOLS.items():
         _gen_tools_optim(
-            func_name,
+            camel_to_snake(func_name),
             func_data,
             openapi_parameters,
             openapi_schemas,
@@ -1139,7 +1201,8 @@ def main(openapi_paths, openapi_tags, openapi_parameters, openapi_schemas) -> No
     with open(INIT_FILE, "w", encoding="utf-8") as f_init:
         f_init.write(
             INIT_TEMPLATE.format(
-                tools_import=_gen_tools_init(root_tools_import))
+                # tools_import=_gen_tools_init(root_tools_import))
+                tools_import="")
         )
 
     # Write tool_helper.py with enums and tag summary

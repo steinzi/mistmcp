@@ -1,51 +1,64 @@
-getOrgInventory:
-  type: tool_replacement
-  tags: [devices]
-  read_only_hint: true
-  destructive_hint: false
-  description: Retrieve the inventory of devices. This tool provides a consolidated view of all devices within an organization, allowing users to easily access and manage their network inventory
-  parameters:
-    - name: org_id
-      schema:
-        type: string
-        format: uuid
-      description: ID of the organization to filter inventory by
-      required: true
-    - name: site_id
-      schema:
-        type: string
-        format: uuid
-      description: ID of the site to filter inventory by
-    - name: serial
-      schema:
-        type: string
-      description: Serial number of the device to filter inventory by
-    - name: model
-      schema:
-        type: string
-      description: Model of the device to filter inventory by
-    - name: mac
-      schema:
-        type: string
-      description: MAC address of the device to filter inventory by
-    - name: vc
-      schema:
-        type: boolean
-      description: To display Virtual Chassis members
-    - name: device_type
-      schema:
-        type: string
-        enum: [ap, switch, gateway]
-      description: Type of the device to filter inventory by
-    - name: limit
-      schema:
-        type: integer
-        default: 10
-      description: Max number of results to return (max 1000)
-      required: false
-  request:
-    operationId: getOrgInventory
-    function: mistapi.api.v1.orgs.inventory.getOrgInventory(apisession,org_id=str(org_id),serial=serial if serial else None,model=model if model else None,type=device_type.value if device_type else None,mac=mac if mac else None,site_id=str(site_id) if site_id else None,vc=vc if vc else None,limit=limit,)
+# searchDevice:
+#   type: tool_replacement
+#   tags: [devices]
+#   read_only_hint: true
+#   destructive_hint: false
+#   description: Search a network device in the Organization Inventory. This tool provides a consolidated view of all devices within an organization, even those not assigned to any site. This can be used to quickly search for a device across the whole organization. It allows filtering by various attributes such as serial number, model, MAC address, firmware version, device type, and connection status. This tool is useful for quickly finding specific devices or getting an overview of the organization's inventory without needing to query each site separately.
+#   parameters:
+#     - name: org_id
+#       schema:
+#         type: string
+#         format: uuid
+#       description: ID of the organization to filter inventory by
+#       required: true
+#     - name: site_id
+#       schema:
+#         type: string
+#         format: uuid
+#       description: ID of the site to filter inventory by
+#     - name: serial
+#       schema:
+#         type: string
+#       description: Serial number of the device to filter inventory by
+#     - name: model
+#       schema:
+#         type: string
+#       description: Model of the device to filter inventory by
+#     - name: mac
+#       schema:
+#         type: string
+#       description: MAC address of the device to filter inventory by
+#     - name: version
+#       schema:
+#         type: string
+#       description: Firmware version of the device to filter inventory by
+#     - name: vc_mac
+#       schema:
+#         type: string
+#       description: MAC address of the virtual chassis (switch stack) to filter inventory by
+#     - name: device_type
+#       schema:
+#         type: string
+#         enum: [ap, switch, gateway]
+#       description: Type of the device to filter inventory by
+#     - name: status
+#       schema:
+#         type: string
+#         enum: [connected, disconnected]
+#       description: Connection status of the device to filter inventory by
+#     - name: text
+#       schema:
+#         type: string
+#       description: Text to search for in device attributes (name, serial, MAC). Use the wildcard `*` for partial matches (e.g. `AP*` to match all devices with names starting with "AP")
+#     - name: limit
+#       schema:
+#         type: integer
+#         default: 20
+#       description: Max number of results to return (max 1000)
+#       required: false
+#   request:
+#     operationId: searchOrgInventory
+#     function: mistapi.api.v1.orgs.inventory.searchOrgInventory(apisession,org_id=str(org_id),serial=serial if serial else None,model=model if model else None,type=device_type.value if device_type else None,mac=mac if mac else None,site_id=str(site_id) if site_id else None,vc_mac=vc_mac if vc_mac else None,version=version if version else None, text=text if text else None, status=status.value if status else None,limit=limit,)
 
 listSiteWirelessClientsStats:
   type: tool_optimization
@@ -56,30 +69,6 @@ listSiteWirelessClientsStats:
       description: MAC address of the client to filter stats by
   custom_request: mistapi.api.v1.sites.stats.getSiteWirelessClientStats(apisession, site_id=str(site_id), client_mac=client_mac)
 getSiteWirelessClientStats:
-  skip: true
-
-listSiteMxEdgesStats:
-  type: tool_optimization
-  add_parameters:
-    - name: mxedge_id
-      schema:
-        type: string
-        format: uuid
-      description: ID of the Mist Edge to filter stats by
-  custom_request: mistapi.api.v1.sites.stats.getSiteMxEdgeStats(apisession, site_id=str(site_id), mxedge_id=mxedge_id)
-getSiteMxEdgeStats:
-  skip: true
-
-listOrgMxEdgesStats:
-  type: tool_optimization
-  add_parameters:
-    - name: mxedge_id
-      schema:
-        type: string
-        format: uuid
-      description: ID of the Mist Edge to filter stats by
-  custom_request: mistapi.api.v1.sites.stats.org_id(apisession, org_id=str(org_id), mxedge_id=mxedge_id)
-org_id:
   skip: true
 
 listSiteRogueAPs:
@@ -96,7 +85,7 @@ getSiteRogueAP:
 listUpgrades:
   type: tool_consolidation
   tags: [utilities_upgrade]
-  description: List all available upgrades for the organization
+  description: Retrieve upgrade-related information for the organization. Use device types (ap, switch, srx, mxedge, ssr) to list or retrieve upgrade jobs. Use available_device_versions to list available firmware versions for AP/switch/gateway devices. Use available_ssr_versions to list available SSR firmware versions.
   read_only_hint: true
   destructive_hint: false
   match_name: device_type
@@ -106,18 +95,65 @@ listUpgrades:
       schema:
         type: string
         format: uuid
-      description: ID of the organization to list upgrades for
+      description: ID of the organization
       required: true
     - name: device_type
       schema:
         type: string
+        enum:
+          [
+            ap,
+            switch,
+            srx,
+            mxedge,
+            ssr,
+            available_device_versions,
+            available_ssr_versions,
+          ]
       required: true
-      description: Type of device to filter upgrades by
+      description: "Type of query: use ap/switch/srx/mxedge/ssr to list upgrade jobs for that device type; use available_device_versions to list available firmware versions for AP/switch/gateway devices; use available_ssr_versions to list available SSR firmware versions"
     - name: upgrade_id
       schema:
         type: string
         format: uuid
-      description: ID of the specific upgrade to retrieve
+      description: ID of a specific upgrade job to retrieve. Only applicable when device_type is ap, switch, srx, mxedge, or ssr
+      only_if:
+        device_type:
+          - ap
+          - switch
+          - srx
+          - mxedge
+          - ssr
+    - name: firmware_type
+      schema:
+        type: string
+        enum: [ap, switch, gateway]
+      description: Device model type to filter available firmware versions by. Only applicable when device_type is available_device_versions
+      only_if:
+        device_type:
+          - available_device_versions
+    - name: model
+      schema:
+        type: string
+      description: Device model to filter available firmware versions by. Only applicable when device_type is available_device_versions
+      only_if:
+        device_type:
+          - available_device_versions
+    - name: channel
+      schema:
+        type: string
+        enum: [alpha, beta, stable]
+      description: SSR firmware release channel to filter by. Only applicable when device_type is available_ssr_versions. Defaults to stable
+      only_if:
+        device_type:
+          - available_ssr_versions
+    - name: mac
+      schema:
+        type: string
+      description: MAC address (or comma-separated list) of SSR device(s) to retrieve available versions for. Only applicable when device_type is available_ssr_versions
+      only_if:
+        device_type:
+          - available_ssr_versions
   requests:
     ap:
       list:
@@ -154,387 +190,14 @@ listUpgrades:
       get:
         operationId: getOrgSsrUpgrade
         function: mistapi.api.v1.orgs.ssr.getOrgSsrUpgrade(apisession, org_id=str(org_id), upgrade_id=str(upgrade_id))
-
-getOrgConfigurationObjects:
-  type: tool_consolidation
-  tags: [configuration]
-  description: Retrieve configuration objects from a specified organization
-  read_only_hint: true
-  destructive_hint: false
-  parameters:
-    - name: org_id
-      schema:
-        type: string
-        format: uuid
-      description: ID of the organization or site to retrieve configuration objects from
-      required: true
-    - name: object_type
-      schema:
-        type: string
-      description: Type of configuration object to retrieve
-      required: true
-    - name: object_id
-      schema:
-        type: string
-        format: uuid
-      description: ID of the specific configuration object to retrieve
-    - name: limit
-      schema:
-        type: integer
-        default: 10
-      description: Max number of results to return (max 1000)
-  requests:
-    org:
-      get:
-        operationId: getOrgSettings
-        function: mistapi.api.v1.orgs.setting.getOrgSettings(apisession, org_id=str(org_id))
-    alarmtemplates:
+    available_device_versions:
       list:
-        operationId: listOrgAlarmTemplates
-        function: mistapi.api.v1.orgs.alarmtemplates.listOrgAlarmTemplates(apisession, org_id=str(org_id), limit=limit)
-        reduce: true
-      get:
-        operationId: getOrgAlarmTemplate
-        function: mistapi.api.v1.orgs.alarmtemplates.getOrgAlarmTemplate(apisession, org_id=str(org_id), alarmtemplate_id=str(object_id))
-
-    wlans:
+        operationId: listOrgAvailableDeviceVersions
+        function: mistapi.api.v1.orgs.devices.listOrgAvailableDeviceVersions(apisession, org_id=str(org_id), type=firmware_type.value if firmware_type else None, model=model if model else None)
+    available_ssr_versions:
       list:
-        operationId: listOrgWlans
-        function: mistapi.api.v1.orgs.wlans.listOrgWlans(apisession, org_id=str(org_id), limit=limit)
-        reduce: true
-        reduce_attribute: ssid
-      get:
-        operationId: getOrgWlan
-        function: mistapi.api.v1.orgs.wlans.getOrgWLAN(apisession, org_id=str(org_id), wlan_id=str(object_id))
-
-    sitegroups:
-      list:
-        operationId: listOrgSiteGroups
-        function: mistapi.api.v1.orgs.sitegroups.listOrgSiteGroups(apisession, org_id=str(org_id), limit=limit)
-      get:
-        operationId: getOrgSiteGroup
-        function: mistapi.api.v1.orgs.sitegroups.getOrgSiteGroup(apisession, org_id=str(org_id), sitegroup_id=str(object_id))
-
-    # aptemplates:
-    #   list:
-    #     operationId: listOrgAptemplates
-    #     function: mistapi.api.v1.orgs.aptemplates.listOrgAptemplates(apisession, org_id=str(org_id), limit=limit)
-    #     reduce: true
-    #   get:
-    #     operationId: getOrgAptemplate
-    #     function: mistapi.api.v1.orgs.aptemplates.getOrgAptemplate(apisession, org_id=str(org_id), aptemplate_id=str(object_id))
-
-    avprofiles:
-      list:
-        operationId: listOrgAntivirusProfiles
-        function: mistapi.api.v1.orgs.avprofiles.listOrgAntivirusProfiles(apisession, org_id=str(org_id), limit=limit)
-        reduce: true
-      get:
-        operationId: getOrgAntivirusProfile
-        function: mistapi.api.v1.orgs.avprofiles.getOrgAntivirusProfile(apisession, org_id=str(org_id), avprofile_id=str(object_id))
-
-    devices:
-      list:
-        operationId: listOrgDevices
-        function: mistapi.api.v1.orgs.devices.listOrgDevices(apisession, org_id=str(org_id))
-
-    deviceprofiles:
-      list:
-        operationId: listOrgDeviceProfiles
-        function: mistapi.api.v1.orgs.deviceprofiles.listOrgDeviceProfiles(apisession, org_id=str(org_id), limit=limit)
-        reduce: true
-      get:
-        operationId: getOrgDeviceProfile
-        function: mistapi.api.v1.orgs.deviceprofiles.getOrgDeviceProfile(apisession, org_id=str(org_id), deviceprofile_id=str(object_id))
-
-    evpn_topologies:
-      list:
-        operationId: listOrgEvpnTopologies
-        function: mistapi.api.v1.orgs.evpn_topologies.listOrgEvpnTopologies(apisession, org_id=str(org_id), limit=limit)
-        reduce: true
-      get:
-        operationId: getOrgEvpnTopology
-        function: mistapi.api.v1.orgs.evpn_topologies.getOrgEvpnTopology(apisession, org_id=str(org_id), evpn_topology_id=str(object_id))
-
-    gatewaytemplates:
-      list:
-        operationId: listOrgGatewayTemplates
-        function: mistapi.api.v1.orgs.gatewaytemplates.listOrgGatewayTemplates(apisession, org_id=str(org_id), limit=limit)
-        reduce: true
-      get:
-        operationId: getOrgGatewayTemplate
-        function: mistapi.api.v1.orgs.gatewaytemplates.getOrgGatewayTemplate(apisession, org_id=str(org_id), gatewaytemplate_id=str(object_id))
-
-    idpprofiles:
-      list:
-        operationId: listOrgIdpProfiles
-        function: mistapi.api.v1.orgs.idpprofiles.listOrgIdpProfiles(apisession, org_id=str(org_id), limit=limit)
-        reduce: true
-      get:
-        operationId: getOrgIdpProfile
-        function: mistapi.api.v1.orgs.idpprofiles.getOrgIdpProfile(apisession, org_id=str(org_id), idpprofile_id=str(object_id))
-
-    aamwprofiles:
-      list:
-        operationId: listOrgAAMWProfiles
-        function: mistapi.api.v1.orgs.aamwprofiles.listOrgAAMWProfiles(apisession, org_id=str(org_id))
-        reduce: true
-      get:
-        operationId: getOrgAAMWProfile
-        function: mistapi.api.v1.orgs.aamwprofiles.getOrgAAMWProfile(apisession, org_id=str(org_id), aamwprofile_id=str(object_id))
-
-    mxclusters:
-      list:
-        operationId: listOrgMxEdgeClusters
-        function: mistapi.api.v1.orgs.mxclusters.listOrgMxEdgeClusters(apisession, org_id=str(org_id), limit=limit)
-      get:
-        operationId: getOrgMxEdgeCluster
-        function: mistapi.api.v1.orgs.mxclusters.getOrgMxEdgeCluster(apisession, org_id=str(org_id), mxcluster_id=str(object_id))
-
-    mxedges:
-      list:
-        operationId: listOrgMxEdges
-        function: mistapi.api.v1.orgs.mxedges.listOrgMxEdges(apisession, org_id=str(org_id), limit=limit)
-      get:
-        operationId: getOrgMxEdge
-        function: mistapi.api.v1.orgs.mxedges.getOrgMxEdge(apisession, org_id=str(org_id), mxedge_id=str(object_id))
-
-    mxtunnels:
-      list:
-        operationId: listOrgMxTunnels
-        function: mistapi.api.v1.orgs.mxtunnels.listOrgMxTunnels(apisession, org_id=str(org_id), limit=limit)
-      get:
-        operationId: getOrgMxTunnel
-        function: mistapi.api.v1.orgs.mxtunnels.getOrgMxTunnel(apisession, org_id=str(org_id), mxtunnel_id=str(object_id))
-
-    nactags:
-      list:
-        operationId: listOrgNacTags
-        function: mistapi.api.v1.orgs.nactags.listOrgNacTags(apisession, org_id=str(org_id), limit=limit)
-      get:
-        operationId: getOrgNacTag
-        function: mistapi.api.v1.orgs.nactags.getOrgNacTag(apisession, org_id=str(org_id), nactag_id=str(object_id))
-
-    nacrules:
-      list:
-        operationId: listOrgNacRules
-        function: mistapi.api.v1.orgs.nacrules.listOrgNacRules(apisession, org_id=str(org_id), limit=limit)
-      get:
-        operationId: getOrgNacRule
-        function: mistapi.api.v1.orgs.nacrules.getOrgNacRule(apisession, org_id=str(org_id), nacrule_id=str(object_id))
-
-    networktemplates:
-      list:
-        operationId: listOrgNetworkTemplates
-        function: mistapi.api.v1.orgs.networktemplates.listOrgNetworkTemplates(apisession, org_id=str(org_id), limit=limit)
-        reduce: true
-      get:
-        operationId: getOrgNetworkTemplate
-        function: mistapi.api.v1.orgs.networktemplates.getOrgNetworkTemplate(apisession, org_id=str(org_id), networktemplate_id=str(object_id))
-
-    networks:
-      list:
-        operationId: listOrgNetworks
-        function: mistapi.api.v1.orgs.networks.listOrgNetworks(apisession, org_id=str(org_id), limit=limit)
-      get:
-        operationId: getOrgNetwork
-        function: mistapi.api.v1.orgs.networks.getOrgNetwork(apisession, org_id=str(org_id), network_id=str(object_id))
-
-    psks:
-      list:
-        operationId: listOrgPsks
-        function: mistapi.api.v1.orgs.psks.listOrgPsks(apisession, org_id=str(org_id), limit=limit)
-      get:
-        operationId: getOrgPsk
-        function: mistapi.api.v1.orgs.psks.getOrgPsk(apisession, org_id=str(org_id), psk_id=str(object_id))
-
-    rftemplates:
-      list:
-        operationId: listOrgRfTemplates
-        function: mistapi.api.v1.orgs.rftemplates.listOrgRfTemplates(apisession, org_id=str(org_id), limit=limit)
-        reduce: true
-      get:
-        operationId: getOrgRfTemplate
-        function: mistapi.api.v1.orgs.rftemplates.getOrgRfTemplate(apisession, org_id=str(org_id), rftemplate_id=str(object_id))
-
-    services:
-      list:
-        operationId: listOrgServices
-        function: mistapi.api.v1.orgs.services.listOrgServices(apisession, org_id=str(org_id), limit=limit)
-        reduce: true
-      get:
-        operationId: getOrgService
-        function: mistapi.api.v1.orgs.services.getOrgService(apisession, org_id=str(org_id), service_id=str(object_id))
-
-    servicepolicies:
-      list:
-        operationId: listOrgServicePolicies
-        function: mistapi.api.v1.orgs.servicepolicies.listOrgServicePolicies(apisession, org_id=str(org_id), limit=limit)
-        reduce: true
-      get:
-        operationId: getOrgServicePolicy
-        function: mistapi.api.v1.orgs.servicepolicies.getOrgServicePolicy(apisession, org_id=str(org_id), servicepolicy_id=str(object_id))
-
-    sites:
-      list:
-        operationId: listOrgSites
-        function: mistapi.api.v1.orgs.sites.listOrgSites(apisession, org_id=str(org_id), limit=limit)
-
-    sitetemplates:
-      list:
-        operationId: listOrgSiteTemplates
-        function: mistapi.api.v1.orgs.sitetemplates.listOrgSiteTemplates(apisession, org_id=str(org_id), limit=limit)
-        reduce: true
-      get:
-        operationId: getOrgSiteTemplate
-        function: mistapi.api.v1.orgs.sitetemplates.getOrgSiteTemplate(apisession, org_id=str(org_id), sitetemplate_id=str(object_id))
-
-    vpns:
-      list:
-        operationId: listOrgVpns
-        function: mistapi.api.v1.orgs.vpns.listOrgVpns(apisession, org_id=str(org_id), limit=limit)
-      get:
-        operationId: getOrgVpn
-        function: mistapi.api.v1.orgs.vpns.getOrgVpn(apisession, org_id=str(org_id), vpn_id=str(object_id))
-
-    webhooks:
-      list:
-        operationId: listOrgWebhooks
-        function: mistapi.api.v1.orgs.webhooks.listOrgWebhooks(apisession, org_id=str(org_id), limit=limit)
-      get:
-        operationId: getOrgWebhook
-        function: mistapi.api.v1.orgs.webhooks.getOrgWebhook(apisession, org_id=str(org_id), webhook_id=str(object_id))
-
-    wlantemplates:
-      list:
-        operationId: listOrgTemplates
-        function: mistapi.api.v1.orgs.templates.listOrgTemplates(apisession, org_id=str(org_id), limit=limit)
-        reduce: true
-      get:
-        operationId: getOrgTemplate
-        function: mistapi.api.v1.orgs.templates.getOrgTemplate(apisession, org_id=str(org_id), template_id=str(object_id))
-
-    wxrules:
-      list:
-        operationId: listOrgWxRules
-        function: mistapi.api.v1.orgs.wxrules.listOrgWxRules(apisession, org_id=str(org_id), limit=limit)
-      get:
-        operationId: getOrgWxRule
-        function: mistapi.api.v1.orgs.wxrules.getOrgWxRule(apisession, org_id=str(org_id), wxrule_id=str(object_id))
-
-    wxtags:
-      list:
-        operationId: listOrgWxTags
-        function: mistapi.api.v1.orgs.wxtags.listOrgWxTags(apisession, org_id=str(org_id), limit=limit)
-      get:
-        operationId: getOrgWxTag
-        function: mistapi.api.v1.orgs.wxtags.getOrgWxTag(apisession, org_id=str(org_id), wxtag_id=str(object_id))
-
-getSiteConfigurationObjects:
-  type: tool_consolidation
-  tags: [configuration]
-  description: Retrieve configuration objects from a specified site. Use the tool `getSiteConfigurationDerived` to retrieve the full site configuration including all configuration objects defined at the org level and assigned to the site
-  read_only_hint: true
-  destructive_hint: false
-  parameters:
-    - name: site_id
-      schema:
-        type: string
-        format: uuid
-      description: ID of the site to retrieve configuration objects from
-      required: true
-    - name: object_type
-      schema:
-        type: string
-      description: Type of configuration object to retrieve
-      required: true
-    - name: object_id
-      schema:
-        type: string
-        format: uuid
-      description: ID of the specific configuration object to retrieve
-    - name: limit
-      schema:
-        type: integer
-        default: 10
-      description: Max number of results to return (max 1000)
-  requests:
-    devices:
-      list:
-        operationId: listSiteDevices
-        function: mistapi.api.v1.sites.devices.listSiteDevices(apisession, site_id=str(site_id), limit=limit)
-      get:
-        operationId: getSiteDevice
-        function: mistapi.api.v1.sites.devices.getSiteDevice(apisession, site_id=str(site_id), device_id=str(object_id))
-
-    evpn_topologies:
-      list:
-        operationId: listSiteEvpnTopologies
-        function: mistapi.api.v1.sites.evpn_topologies.listSiteEvpnTopologies(apisession, site_id=str(site_id), limit=limit)
-        reduce: true
-      get:
-        operationId: getSiteEvpnTopology
-        function: mistapi.api.v1.sites.evpn_topologies.getSiteEvpnTopology(apisession, site_id=str(site_id), evpn_topology_id=str(object_id))
-
-    maps:
-      list:
-        operationId: listSiteMaps
-        function: mistapi.api.v1.sites.maps.listSiteMaps(apisession, site_id=str(site_id), limit=limit)
-        reduce: true
-      get:
-        operationId: getSiteMap
-        function: mistapi.api.v1.sites.maps.getSiteMap(apisession, site_id=str(site_id), map_id=str(object_id))
-
-    mxedges:
-      list:
-        operationId: listSiteMxEdges
-        function: mistapi.api.v1.sites.mxedges.listSiteMxEdges(apisession, site_id=str(site_id), limit=limit)
-      get:
-        operationId: getSiteMxEdge
-        function: mistapi.api.v1.sites.mxedges.getSiteMxEdge(apisession, site_id=str(site_id), mxedge_id=str(object_id))
-
-    psks:
-      list:
-        operationId: listSitePsks
-        function: mistapi.api.v1.sites.psks.listSitePsks(apisession, site_id=str(site_id), limit=limit)
-      get:
-        operationId: getSitePsk
-        function: mistapi.api.v1.sites.psks.getSitePsk(apisession, site_id=str(site_id), psk_id=str(object_id))
-
-    webhooks:
-      list:
-        operationId: listSiteWebhooks
-        function: mistapi.api.v1.sites.webhooks.listSiteWebhooks(apisession, site_id=str(site_id), limit=limit)
-        reduce: true
-      get:
-        operationId: getSiteWebhook
-        function: mistapi.api.v1.sites.webhooks.getSiteWebhook(apisession, site_id=str(site_id), webhook_id=str(object_id))
-
-    wlans:
-      list:
-        operationId: listSiteWlans
-        function: mistapi.api.v1.sites.wlans.listSiteWlans(apisession, site_id=str(site_id), limit=limit)
-        reduce: true
-        reduce_attribute: ssid
-      get:
-        operationId: getSiteWlan
-        function: mistapi.api.v1.sites.wlans.getSiteWlan(apisession, site_id=str(site_id), wlan_id=str(object_id))
-
-    wxrules:
-      list:
-        operationId: listSiteWxRules
-        function: mistapi.api.v1.sites.wxrules.listSiteWxRules(apisession, site_id=str(site_id), limit=limit)
-      get:
-        operationId: getSiteWxRule
-        function: mistapi.api.v1.sites.wxrules.getSiteWxRule(apisession, site_id=str(site_id), wxrule_id=str(object_id))
-
-    wxtags:
-      list:
-        operationId: listSiteWxTags
-        function: mistapi.api.v1.sites.wxtags.listSiteWxTags(apisession, site_id=str(site_id), limit=limit)
-      get:
-        operationId: getSiteWxTag
-        function: mistapi.api.v1.sites.wxtags.getSiteWxTag(apisession, site_id=str(site_id), wxtag_id=str(object_id))
+        operationId: listOrgAvailableSsrVersions
+        function: mistapi.api.v1.orgs.ssr.listOrgAvailableSsrVersions(apisession, org_id=str(org_id), channel=channel.value if channel else "stable", mac=mac if mac else None)
 
 getInsightMetrics:
   type: tool_consolidation
@@ -557,7 +220,7 @@ getInsightMetrics:
     - name: metric
       schema:
         type: string
-      description: Name of the metric to retrieve. Use the tool `listSiteInsightMetrics` to see available metrics
+      description: Name of the metric to retrieve. Use the tool`mist_get_constants` with `object_type=insight_metrics` to see available metrics
       required: true
     - name: mac
       schema:
@@ -572,13 +235,13 @@ getInsightMetrics:
       required: false
     - name: start
       schema:
-        type: string
-      description: Start time (epoch timestamp in seconds, or relative string like '-1d', '-1w')
+        type: integer
+      description: Start time (epoch timestamp in seconds)
       required: false
     - name: end
       schema:
-        type: string
-      description: End time (epoch timestamp in seconds, or relative string like '-1d', '-2h', 'now')
+        type: integer
+      description: End time (epoch timestamp in seconds)
       required: false
     - name: duration
       schema:
@@ -598,7 +261,7 @@ getInsightMetrics:
     - name: limit
       schema:
         type: integer
-        default: 10
+        default: 20
       description: Max number of results to return (max 1000)
       required: false
   requests:
@@ -635,14 +298,14 @@ getInsightMetrics:
 getConstants:
   type: tool_consolidation
   tags: [constants]
-  description: Get Mist Constants (insight metrics, webhook topics, alarm definitions, ...)
+  description: Retrieve Mist platform constants including insight metrics, webhook topics, alarm definitions, device models, events definitions, and license types. Use this to understand available options and configurations for the Mist API.
   read_only_hint: true
   destructive_hint: false
   parameters:
     - name: object_type
       schema:
         type: string
-      description: Type of object to retrieve metrics for
+      description: "Type of constant to retrieve: fingerprint_types, insight_metrics, license_types, webhook_topics, device_models, device_events, mxedge_models, alarm_definitions, client_events, mxedge_events, or nac_events"
       required: true
 
   requests:
@@ -670,6 +333,11 @@ getConstants:
       get:
         operationId: listDeviceModels
         function: mistapi.api.v1.const.device_models.listDeviceModels(apisession)
+
+    device_events:
+      get:
+        operationId: listDeviceEventsDefinitions
+        function: mistapi.api.v1.const.device_events.listDeviceEventsDefinitions(apisession)
 
     mxedge_models:
       get:
@@ -724,7 +392,7 @@ getSiteSle:
     - name: metric
       schema:
         type: string
-      description: Name of the metric to retrieve SLEs for. Use the tool `listSiteInsightMetrics` to see available metrics
+      description: Name of the metric to retrieve SLEs for. Use the tool`mist_get_constants` with `object_type=insight_metrics` to see available metrics
       required: true
     - name: object_type
       schema:
@@ -733,13 +401,13 @@ getSiteSle:
       required: true
     - name: start
       schema:
-        type: string
-      description: Start time (epoch timestamp in seconds, or relative string like '-1d', '-1w', 'now')
+        type: integer
+      description: Start time (epoch timestamp in seconds)
       required: false
     - name: end
       schema:
-        type: string
-      description: End time (epoch timestamp in seconds, or relative string like '-1d', '-2h', 'now')
+        type: integer
+      description: End time (epoch timestamp in seconds)
       required: false
     - name: classifier
       schema:
@@ -759,67 +427,67 @@ getSiteSle:
     summary:
       get:
         operationId: getSiteSleSummary
-        function: mistapi.api.v1.sites.sle.getSiteSleSummary(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=start if start else None,end=end if end else None,duration=duration if duration else None,)
+        function: mistapi.api.v1.sites.sle.getSiteSleSummary(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=str(start) if start else None,end=str(end) if end else None,duration=duration if duration else None,)
 
     impact_summary:
       get:
         operationId: getSiteSleImpactSummary
-        function: mistapi.api.v1.sites.sle.getSiteSleImpactSummary(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=start if start else None,end=end if end else None,duration=duration if duration else None,)
+        function: mistapi.api.v1.sites.sle.getSiteSleImpactSummary(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=str(start) if start else None,end=str(end) if end else None,duration=duration if duration else None,)
 
     summary_trend:
       get:
         operationId: getSiteSleSummaryTrend
-        function: mistapi.api.v1.sites.sle.getSiteSleSummaryTrend(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=start if start else None,end=end if end else None,duration=duration if duration else None,)
+        function: mistapi.api.v1.sites.sle.getSiteSleSummaryTrend(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=str(start) if start else None,end=str(end) if end else None,duration=duration if duration else None,)
 
     impacted_applications:
       get:
         operationId: listSiteSleImpactedApplications
-        function: mistapi.api.v1.sites.sle.listSiteSleImpactedApplications(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=start if start else None,end=end if end else None,duration=duration if duration else None,)
+        function: mistapi.api.v1.sites.sle.listSiteSleImpactedApplications(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=str(start) if start else None,end=str(end) if end else None,duration=duration if duration else None,)
 
     impacted_aps:
       get:
         operationId: listSiteSleImpactedAps
-        function: mistapi.api.v1.sites.sle.listSiteSleImpactedAps(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=start if start else None,end=end if end else None,duration=duration if duration else None,)
+        function: mistapi.api.v1.sites.sle.listSiteSleImpactedAps(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=str(start) if start else None,end=str(end) if end else None,duration=duration if duration else None,)
 
     impacted_gateways:
       get:
         operationId: listSiteSleImpactedGateways
-        function: mistapi.api.v1.sites.sle.listSiteSleImpactedGateways(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=start if start else None,end=end if end else None,duration=duration if duration else None,)
+        function: mistapi.api.v1.sites.sle.listSiteSleImpactedGateways(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=str(start) if start else None,end=str(end) if end else None,duration=duration if duration else None,)
 
     impacted_interfaces:
       get:
         operationId: listSiteSleImpactedInterfaces
-        function: mistapi.api.v1.sites.sle.listSiteSleImpactedInterfaces(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=start if start else None,end=end if end else None,duration=duration if duration else None,)
+        function: mistapi.api.v1.sites.sle.listSiteSleImpactedInterfaces(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=str(start) if start else None,end=str(end) if end else None,duration=duration if duration else None,)
 
     impacted_switches:
       get:
         operationId: listSiteSleImpactedSwitches
-        function: mistapi.api.v1.sites.sle.listSiteSleImpactedSwitches(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=start if start else None,end=end if end else None,duration=duration if duration else None,)
+        function: mistapi.api.v1.sites.sle.listSiteSleImpactedSwitches(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=str(start) if start else None,end=str(end) if end else None,duration=duration if duration else None,)
 
     impacted_wireless_clients:
       get:
         operationId: listSiteSleImpactedWirelessClients
-        function: mistapi.api.v1.sites.sle.listSiteSleImpactedWirelessClients(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=start if start else None,end=end if end else None,duration=duration if duration else None,)
+        function: mistapi.api.v1.sites.sle.listSiteSleImpactedWirelessClients(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=str(start) if start else None,end=str(end) if end else None,duration=duration if duration else None,)
 
     impacted_wired_clients:
       get:
         operationId: listSiteSleImpactedWiredClients
-        function: mistapi.api.v1.sites.sle.listSiteSleImpactedWiredClients(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=start if start else None,end=end if end else None,duration=duration if duration else None,)
+        function: mistapi.api.v1.sites.sle.listSiteSleImpactedWiredClients(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=str(start) if start else None,end=str(end) if end else None,duration=duration if duration else None,)
 
     impacted_chassis:
       get:
         operationId: listSiteSleImpactedChassis
-        function: mistapi.api.v1.sites.sle.listSiteSleImpactedChassis(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=start if start else None,end=end if end else None,duration=duration if duration else None,)
+        function: mistapi.api.v1.sites.sle.listSiteSleImpactedChassis(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=str(start) if start else None,end=str(end) if end else None,duration=duration if duration else None,)
 
     histogram:
       get:
         operationId: getSiteSleHistogram
-        function: mistapi.api.v1.sites.sle.getSiteSleHistogram(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=start if start else None,end=end if end else None,duration=duration if duration else None,)
+        function: mistapi.api.v1.sites.sle.getSiteSleHistogram(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,start=str(start) if start else None,end=str(end) if end else None,duration=duration if duration else None,)
 
     classifier_summary_trend:
       get:
         operationId: getSiteSleClassifierSummaryTrend
-        function: mistapi.api.v1.sites.sle.getSiteSleClassifierSummaryTrend(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,classifier=classifier,start=start if start else None,end=end if end else None,duration=duration if duration else None,)
+        function: mistapi.api.v1.sites.sle.getSiteSleClassifierSummaryTrend(apisession,site_id=str(site_id),scope=scope.value,scope_id=scope_id,metric=metric,classifier=classifier,start=str(start) if start else None,end=str(end) if end else None,duration=duration if duration else None,)
 
     threshold:
       get:
@@ -830,14 +498,14 @@ updateSiteConfigurationObjects:
   type: tool_consolidation
   tags: [write]
   description: |-
-    Update or create configuration object for a specified site. 
-    IMPORTANT:
-    To ensure that you are not missing any existing attributes when updating the configuration object, make sure to :
-    1. retrieve the current configuration object using the tools `getSiteConfigurationObjects` to retrieve the object defined at the site level
-    2. Modify the desired attributes 
-    3. Use this tool to update the configuration object with the modified attributes
-
-    When creating a new configuration object, make sure to use the `getObjectsSchema` tool to discover the attributes of the configuration object and which of them are required
+    Update or create configuration object for a specified site.\n
+    IMPORTANT:\n
+    To ensure that you are not missing any existing attributes when updating the configuration object, make sure to :\n
+    1. retrieve the current configuration object using the tools `mist_get_configuration_objects` to retrieve the object defined at the site level\n
+    2. Modify the desired attributes \n
+    3. Use this tool to update the configuration object with the modified attributes\n
+    \n
+    When creating a new configuration object, make sure to use the`mist_get_configuration_object_schema` tool to discover the attributes of the configuration object and which of them are required
   read_only_hint: false
   destructive_hint: false
   parameters:
@@ -855,7 +523,7 @@ updateSiteConfigurationObjects:
     - name: payload
       schema:
         type: object
-      description: JSON payload of the configuration object to update or create. When updating an existing object, make sure to include all required attributes in the payload. It is recommended to first retrieve the current configuration object using the `getSiteConfigurationObjects` tool and use the retrieved object as a base for the payload, modifying only the desired attributes
+      description: JSON payload of the configuration object to update or create. When updating an existing object, make sure to include all required attributes in the payload. It is recommended to first retrieve the current configuration object using the`mist_get_configuration_objects` tool and use the retrieved object as a base for the payload, modifying only the desired attributes
       required: true
     - name: object_id
       schema:
@@ -929,17 +597,17 @@ updateOrgConfigurationObjects:
   type: tool_consolidation
   tags: [write]
   description: |-
-    Update or create configuration object for a specified org. 
-    IMPORTANT:
-    To ensure that you are not missing any existing attributes when updating the configuration object, make sure to :
-    1. retrieve the current configuration object using the tools `getOrgConfigurationObjects` to retrieve the object defined at the site level
-    2. Modify the desired attributes 
-    3. Use this tool to update the configuration object with the modified attributes
-
-    When creating a new configuration object, make sure to use the `getObjectsSchema` tool to discover the attributes of the configuration object and which of them are required. 
-
-    When deleting a WLAN Template, make sure to delete all WLANs that are using the template before deleting it, otherwise the deletion will fail
-    When creating a WLAN, make sure to set the `template_id` attribute in the payload to the ID of an existing WLAN Template. If needed, create a new WLAN Template using this tool before creating the WLAN and use the ID of the newly created template in the WLAN payload
+    Update or create configuration object for a specified org.\n
+    IMPORTANT:\n
+    To ensure that you are not missing any existing attributes when updating the configuration object, make sure to :\n
+    1. retrieve the current configuration object using the tools `mist_get_configuration_objects` to retrieve the object defined at the site level\n
+    2. Modify the desired attributes\n
+    3. Use this tool to update the configuration object with the modified attributes\n
+    \n
+    When creating a new configuration object, make sure to use the`mist_get_configuration_object_schema` tool to discover the attributes of the configuration object and which of them are required.\n
+    \n
+    When deleting a WLAN Template, make sure to delete all WLANs that are using the template before deleting it, otherwise the deletion will fail\n
+    When creating a WLAN, make sure to set the `template_id` attribute in the payload to the ID of an existing WLAN Template. If needed, create a new WLAN Template using this tool before creating the WLAN and use the ID of the newly created template in the WLAN payload\n
   read_only_hint: false
   destructive_hint: false
   parameters:
@@ -957,7 +625,7 @@ updateOrgConfigurationObjects:
     - name: payload
       schema:
         type: object
-      description: JSON payload of the configuration object to update or create. When updating an existing object, make sure to include all required attributes in the payload. It is recommended to first retrieve the current configuration object using the `getOrgConfigurationObjects` tool and use the retrieved object as a base for the payload, modifying only the desired attributes
+      description: JSON payload of the configuration object to update or create. When updating an existing object, make sure to include all required attributes in the payload. It is recommended to first retrieve the current configuration object using the`mist_get_configuration_objects` tool and use the retrieved object as a base for the payload, modifying only the desired attributes
       required: true
     - name: object_id
       schema:
@@ -1193,14 +861,14 @@ changeSiteConfigurationObjects:
   type: tool_consolidation
   tags: [write_delete]
   description: |-
-    Update, create or delete a configuration object for a specified site. 
-    IMPORTANT:
-    To ensure that you are not missing any existing attributes when updating the configuration object, make sure to :
-    1. retrieve the current configuration object using the tools `getSiteConfigurationObjects` to retrieve the object defined at the site level
-    2. Modify the desired attributes 
-    3. Use this tool to update the configuration object with the modified attributes
-
-    When creating a new configuration object, make sure to use the `getObjectsSchema` tool to discover the attributes of the configuration object and which of them are required
+    Update, create or delete a configuration object for a specified site.\n
+    IMPORTANT:\n
+    To ensure that you are not missing any existing attributes when updating the configuration object, make sure to :\n
+    1. retrieve the current configuration object using the tools `mist_get_configuration_objects` to retrieve the object defined at the site level\n
+    2. Modify the desired attributes\n
+    3. Use this tool to update the configuration object with the modified attributes\n
+    \n
+    When creating a new configuration object, make sure to use the`mist_get_configuration_object_schema` tool to discover the attributes of the configuration object and which of them are required\n
   read_only_hint: false
   destructive_hint: true
   parameters:
@@ -1218,7 +886,7 @@ changeSiteConfigurationObjects:
     - name: payload
       schema:
         type: object
-      description: JSON payload of the configuration object to update or create. Required when action_type is 'create' or 'update'. When updating an existing object, make sure to include all required attributes in the payload. It is recommended to first retrieve the current configuration object using the `getSiteConfigurationObjects` tool and use the retrieved object as a base for the payload, modifying only the desired attributes
+      description: JSON payload of the configuration object to update or create. Required when action_type is 'create' or 'update'. When updating an existing object, make sure to include all required attributes in the payload. It is recommended to first retrieve the current configuration object using the`mist_get_configuration_objects` tool and use the retrieved object as a base for the payload, modifying only the desired attributes
       required: true
     - name: object_id
       schema:
@@ -1310,17 +978,17 @@ changeOrgConfigurationObjects:
   type: tool_consolidation
   tags: [write_delete]
   description: |-
-    Update, create or delete configuration object for a specified org. 
-    IMPORTANT:
-    To ensure that you are not missing any existing attributes when updating the configuration object, make sure to :
-    1. retrieve the current configuration object using the tools `getOrgConfigurationObjects` to retrieve the object defined at the site level
-    2. Modify the desired attributes 
-    3. Use this tool to update the configuration object with the modified attributes
-
-    When creating a new configuration object, make sure to use the `getObjectsSchema` tool to discover the attributes of the configuration object and which of them are required. 
-
-    When deleting a WLAN Template, make sure to delete all WLANs that are using the template before deleting it, otherwise the deletion will fail
-    When creating a WLAN, make sure to set the `template_id` attribute in the payload to the ID of an existing WLAN Template. If needed, create a new WLAN Template using this tool before creating the WLAN and use the ID of the newly created template in the WLAN payload
+    Update, create or delete configuration object for a specified org.\n
+    IMPORTANT:\n
+    To ensure that you are not missing any existing attributes when updating the configuration object, make sure to :\n
+    1. retrieve the current configuration object using the tools `mist_get_configuration_objects` to retrieve the object defined at the site level\n
+    2. Modify the desired attributes\n
+    3. Use this tool to update the configuration object with the modified attributes\n
+    \n
+    When creating a new configuration object, make sure to use the`mist_get_configuration_object_schema` tool to discover the attributes of the configuration object and which of them are required.\n
+    \n
+    When deleting a WLAN Template, make sure to delete all WLANs that are using the template before deleting it, otherwise the deletion will fail\n
+    When creating a WLAN, make sure to set the `template_id` attribute in the payload to the ID of an existing WLAN Template. If needed, create a new WLAN Template using this tool before creating the WLAN and use the ID of the newly created template in the WLAN payload\n
   read_only_hint: false
   destructive_hint: true
   parameters:
@@ -1338,7 +1006,7 @@ changeOrgConfigurationObjects:
     - name: payload
       schema:
         type: object
-      description: JSON payload of the configuration object to update or create. When updating an existing object, make sure to include all required attributes in the payload. It is recommended to first retrieve the current configuration object using the `getOrgConfigurationObjects` tool and use the retrieved object as a base for the payload, modifying only the desired attributes
+      description: JSON payload of the configuration object to update or create. When updating an existing object, make sure to include all required attributes in the payload. It is recommended to first retrieve the current configuration object using the`mist_get_configuration_objects` tool and use the retrieved object as a base for the payload, modifying only the desired attributes
       required: true
     - name: object_id
       schema:
@@ -1672,29 +1340,34 @@ getSelf:
 getSiteRrmInfo:
   type: tool_consolidation
   tags: [sites_rrm]
-  description: |-
-    This tool can be used to retrieve information the site RRM (Radio Resource Management) status
+  description: Retrieve Radio Resource Management (RRM) information for a site. Use current_channel_planning to get the current channel plan, current_rrm_considerations to get RRM considerations for a specific device and band, current_rrm_neighbors to list current RRM neighbor APs for a band, or events to list RRM change events over a time range.
   read_only_hint: true
   destructive_hint: false
   match_name: rrm_info_type
   parameters:
-    - name: rrm_info_type
-      schema:
-        type: string
-        enum: [account_info, api_usage, login_failures]
-      description: Type of information to retrieve about the current user and account. Possible values are `account_info`, `api_usage`, and `login_failures`
-      required: true
     - name: site_id
       schema:
         type: string
         format: uuid
-      description: ID of the site to retrieve RRM information for
+      description: Site ID
+      required: true
+    - name: rrm_info_type
+      schema:
+        type: string
+        enum:
+          [
+            current_channel_planning,
+            current_rrm_considerations,
+            current_rrm_neighbors,
+            events,
+          ]
+      description: "Type of RRM information to retrieve: current_channel_planning returns the current channel plan for the site; current_rrm_considerations returns per-AP RRM considerations (requires device_id and band); current_rrm_neighbors lists current RRM neighbor APs for a band (requires band); events lists RRM change events over a time range"
       required: true
     - name: device_id
       schema:
         type: string
         format: uuid
-      description: ID of the device to retrieve RRM information for. Required when `rrm_info_type` is `current_rrm_considerations`
+      description: ID of the AP to retrieve RRM considerations for. Required when rrm_info_type is current_rrm_considerations
       required: false
       required_if:
         rrm_info_type:
@@ -1703,12 +1376,48 @@ getSiteRrmInfo:
       schema:
         type: string
         enum: ["24", "5", "6"]
-      description: 802.11 Band to retrieve RRM information for. Required when `rrm_info_type` is `current_rrm_considerations` or `current_rrm_neighbors`
+      description: 802.11 band. Required when rrm_info_type is current_rrm_considerations or current_rrm_neighbors
       required: false
       required_if:
         rrm_info_type:
           - current_rrm_considerations
           - current_rrm_neighbors
+    - name: start
+      schema:
+        type: integer
+      description: Start time (epoch timestamp in seconds)
+      required: false
+    - name: end
+      schema:
+        type: integer
+      description: End time (epoch timestamp in seconds)
+      required: false
+    - name: duration
+      schema:
+        type: string
+      description: Time range duration (e.g. 1d, 1h, 10m). Only applicable when rrm_info_type is events
+      required: false
+      only_if:
+        rrm_info_type:
+          - events
+    - name: limit
+      schema:
+        type: integer
+        default: 200
+      description: Max number of results per page. Only applicable when rrm_info_type is events
+      required: false
+      only_if:
+        rrm_info_type:
+          - events
+    - name: page
+      schema:
+        type: integer
+        default: 1
+      description: Page number for pagination. Only applicable when rrm_info_type is events
+      required: false
+      only_if:
+        rrm_info_type:
+          - events
   requests:
     current_channel_planning:
       get:
@@ -1717,11 +1426,15 @@ getSiteRrmInfo:
     current_rrm_considerations:
       get:
         operationId: getSiteCurrentRrmConsiderations
-        function: mistapi.api.v1.sites.rrm.getSiteCurrentRrmConsiderations(apisession, site_id=str(site_id), device_id=str(device_id), band=str(band))
+        function: mistapi.api.v1.sites.rrm.getSiteCurrentRrmConsiderations(apisession, site_id=str(site_id), device_id=str(device_id), band=str(band.value))
     current_rrm_neighbors:
       get:
         operationId: listSiteCurrentRrmNeighbors
-        function: mistapi.api.v1.sites.rrm.listSiteCurrentRrmNeighbors(apisession, site_id=str(site_id), band=str(band))
+        function: mistapi.api.v1.sites.rrm.listSiteCurrentRrmNeighbors(apisession, site_id=str(site_id), band=str(band.value))
+    events:
+      list:
+        operationId: listSiteRrmEvents
+        function: mistapi.api.v1.sites.rrm.listSiteRrmEvents(apisession, site_id=str(site_id), band=band.value if band else None, start=str(start) if start else None, end=str(end) if end else None, duration=duration if duration else None, limit=limit, page=page)
 
 getOrgLicenses:
   type: tool_consolidation
@@ -1736,6 +1449,11 @@ getOrgLicenses:
         type: string
         format: uuid
       description: ID of the organization to retrieve license information for
+      required: true
+    - name: response_type
+      schema:
+        type: string
+      description: Type of license information to retrieve. `claim_status` returns the status of an asynchronous license claim operation, `by_site` returns the list of licenses for each site in the org, and `summary` returns a summary of the licenses in the org including total count and count by license type
       required: true
   match_name: response_type
   requests:
@@ -1755,8 +1473,7 @@ getOrgLicenses:
 getStats:
   type: tool_consolidation
   tags: [stats]
-  description: |-
-    This tool can be used to retrieve various statistics
+  description: Use this tool to retrieve various statistics from Mist infrastructure including organization and site-level data. Supports stats for MxEdges, devices, BGP, OSPF, peer paths, ports, and wireless clients. Use object_id to filter results by device ID or MAC address (format varies by stats_type).
   read_only_hint: true
   destructive_hint: false
   match_name: stats_type
@@ -1782,19 +1499,19 @@ getStats:
             site_ospf,
             site_ports,
           ]
-      description: Type of statistics to retrieve
+      description: "Type of statistics to retrieve: org, sites, org_mxedges, org_wireless_clients, org_devices, org_bgp, org_ospf, org_peer_paths, org_ports, site_mxedges, site_wireless_clients, site_devices, site_bgp, site_ospf, or site_ports"
       required: true
     - name: org_id
       schema:
         type: string
         format: uuid
-      description: ID of the organization to retrieve statistics for
+      description: Organization ID (required for all queries)
       required: true
     - name: site_id
       schema:
         type: string
         format: uuid
-      description: ID of the site to retrieve statistics for. Required when `stats_type` is `site_mxedges`, `site_wireless_clients`, `site_devices`, `site_bgp`, `site_ospf`, or `site_ports`, optional when `stats_type` is `sites`
+      description: "Site ID (required for site-level stats: site_mxedges, site_wireless_clients, site_devices, site_bgp, site_ospf, site_ports)"
       required: false
       required_if:
         stats_type:
@@ -1804,114 +1521,126 @@ getStats:
           - site_bgp
           - site_ospf
           - site_ports
-    - name: start_time
+    - name: device_type
       schema:
         type: string
-      description: Start time (epoch timestamp in seconds, or relative string like '-1d', '-1w')
+        enum: [ap, switch, gateway]
+      description: "Device type filter (ap, switch, gateway). Only applicable when stats_type is org_devices or site_devices"
       required: false
-    - name: end_time
-      schema:
-        type: string
-      description: End time (epoch timestamp in seconds, or relative string like '-1d', '-2h', 'now')
-      required: false
+      only_if:
+        stats_type:
+          - org_devices
+          - site_devices
     - name: object_id
       schema:
         type: string
-        format: uuid
-      description: |-
-        Optional, ID or MAC to filter on:
-        * When stats_type is `sites`, this is not used as site stats do not require an object ID filter
-        * When stats_type is `org_mxedges` or `site_mxedges`, this is the ID of the MX Edge device to retrieve statistics for
-        * When stats_type is `org_devices` or `site_devices`, this is the ID of the device to retrieve statistics for
-        * When stats_type is `org_bgp` or `site_bgp`, this is the MAC address of the BGP peer to retrieve statistics for
-        * When stats_type is `org_ospf` or `site_ospf`, this is the MAC address of the OSPF neighbor to retrieve statistics for
-        * When stats_type is `org_peer_paths` or `site_peer_paths`, this is the MAC address of the peer to retrieve path statistics for
-        * When stats_type is `org_ports` or `site_ports`, this is the MAC address of the switch or gateway port to retrieve statistics for
+      description: "Filter by specific object ID or MAC address (format depends on stats_type): Mist Edge ID for mxedges, device ID for devices, MAC address for BGP/OSPF/peer_paths/ports, client MAC for wireless_clients, site ID for sites"
+      required: false
+    - name: start
+      schema:
+        type: integer
+      description: Start time (epoch timestamp in seconds)
+      required: false
+    - name: end
+      schema:
+        type: integer
+      description: End time (epoch timestamp in seconds)
       required: false
     - name: limit
       schema:
         type: integer
-        default: 10
+        default: 20
       description: Max number of results to return (max 1000)
       required: false
   requests:
     org:
       get:
         operationId: getOrgStats
-        function: mistapi.api.v1.orgs.stats.getOrgStats(apisession, org_id=str(org_id), start=str(start_time), end=str(end_time) )
+        function: mistapi.api.v1.orgs.stats.getOrgStats(apisession, org_id=str(org_id), start=str(start) if start else None, end=str(end) if end else None )
     sites:
       list:
         operationId: listOrgSiteStats
-        function: mistapi.api.v1.orgs.stats.listOrgSiteStats(apisession, org_id=str(org_id), start=str(start_time), end=str(end_time), limit=limit)
+        function: mistapi.api.v1.orgs.stats.listOrgSiteStats(apisession, org_id=str(org_id), start=str(start) if start else None, end=str(end) if end else None, limit=limit)
       get:
         operationId: getSiteStats
-        function: mistapi.api.v1.sites.stats.getSiteStats(apisession, site_id=str(object_id),)
+        function: mistapi.api.v1.sites.stats.getSiteStats(apisession, site_id=str(object_id))
     org_mxedges:
       list:
         operationId: listOrgMxEdgesStats
-        function: mistapi.api.v1.orgs.stats.listOrgMxEdgesStats(apisession, org_id=str(org_id), start=str(start_time), end=str(end_time), limit=limit)
+        function: mistapi.api.v1.orgs.stats.listOrgMxEdgesStats(apisession, org_id=str(org_id), start=str(start) if start else None, end=str(end) if end else None, limit=limit)
       get:
         operationId: getOrgMxEdgeStats
-        function: mistapi.api.v1.orgs.stats.getOrgMxEdgeStats(apisession, org_id=str(org_id), mxedge_id=str(object_id) )
+        function: mistapi.api.v1.orgs.stats.getOrgMxEdgeStats(apisession, org_id=str(org_id), mxedge_id=str(object_id))
     org_devices:
       list:
         operationId: listOrgDevicesStats
-        function: mistapi.api.v1.orgs.stats.listOrgDevicesStats(apisession, org_id=str(org_id), start=str(start_time), end=str(end_time), mac=str(object_id), limit=limit)
+        function: mistapi.api.v1.orgs.stats.listOrgDevicesStats(apisession, org_id=str(org_id), type=device_type.value if device_type else None, start=str(start) if start else None, end=str(end) if end else None, mac=str(object_id), limit=limit)
     org_bgp:
       list:
         operationId: searchOrgBgpStats
-        function: mistapi.api.v1.orgs.stats.searchOrgBgpStats(apisession, org_id=str(org_id), start=str(start_time), end=str(end_time), mac=str(object_id), limit=limit)
+        function: mistapi.api.v1.orgs.stats.searchOrgBgpStats(apisession, org_id=str(org_id), start=str(start) if start else None, end=str(end) if end else None, mac=str(object_id) if object_id else None, limit=limit)
     org_ospf:
       list:
         operationId: searchOrgOspfStats
-        function: mistapi.api.v1.orgs.stats.searchOrgOspfStats(apisession, org_id=str(org_id), start=str(start_time), end=str(end_time), mac=str(object_id)  )
+        function: mistapi.api.v1.orgs.stats.searchOrgOspfStats(apisession, org_id=str(org_id), start=str(start) if start else None, end=str(end) if end else None, mac=str(object_id) if object_id else None )
     org_peer_paths:
       list:
         operationId: searchOrgPeerPathStats
-        function: mistapi.api.v1.orgs.stats.searchOrgPeerPathStats(apisession, org_id=str(org_id), start=str(start_time), end=str(end_time), mac=str(object_id), limit=limit)
+        function: mistapi.api.v1.orgs.stats.searchOrgPeerPathStats(apisession, org_id=str(org_id), start=str(start) if start else None, end=str(end) if end else None, mac=str(object_id) if object_id else None, limit=limit)
     org_ports:
       list:
         operationId: searchOrgSwOrGwPorts
-        function: mistapi.api.v1.orgs.stats.searchOrgSwOrGwPorts(apisession, org_id=str(org_id), mac=str(object_id), limit=limit)
+        function: mistapi.api.v1.orgs.stats.searchOrgSwOrGwPorts(apisession, org_id=str(org_id), mac=str(object_id) if object_id else None, limit=limit)
     site_mxedges:
       list:
         operationId: listSiteMxEdgesStats
-        function: mistapi.api.v1.sites.stats.listSiteMxEdgesStats(apisession, site_id=str(site_id), start=str(start_time), end=str(end_time), limit=limit)
+        function: mistapi.api.v1.sites.stats.listSiteMxEdgesStats(apisession, site_id=str(site_id), start=str(start) if start else None, end=str(end) if end else None, limit=limit)
       get:
         operationId: getSiteMxEdgeStats
-        function: mistapi.api.v1.sites.stats.getSiteMxEdgeStats(apisession, site_id=str(site_id), start=str(start_time), end=str(end_time), mxedge_id=str(object_id) )
+        function: mistapi.api.v1.sites.stats.getSiteMxEdgeStats(apisession, site_id=str(site_id), start=str(start) if start else None, end=str(end) if end else None, mxedge_id=str(object_id))
     site_wireless_clients:
       list:
         operationId: listSiteWirelessClientsStats
-        function: mistapi.api.v1.sites.stats.listSiteWirelessClientsStats(apisession, site_id=str(site_id), start=str(start_time), end=str(end_time), limit=limit)
+        function: mistapi.api.v1.sites.stats.listSiteWirelessClientsStats(apisession, site_id=str(site_id), start=str(start) if start else None, end=str(end) if end else None, limit=limit)
       get:
         operationId: getSiteWirelessClientStats
-        function: mistapi.api.v1.sites.stats.getSiteWirelessClientStats(apisession, site_id=str(site_id),  client_mac=str(object_id)  )
+        function: mistapi.api.v1.sites.stats.getSiteWirelessClientStats(apisession, site_id=str(site_id),  client_mac=str(object_id))
     site_devices:
       list:
         operationId: listSiteDevicesStats
-        function: mistapi.api.v1.sites.stats.listSiteDevicesStats(apisession, site_id=str(site_id), limit=limit)
+        function: mistapi.api.v1.sites.stats.listSiteDevicesStats(apisession, site_id=str(site_id), type=device_type.value if device_type else None, limit=limit)
       get:
         operationId: getSiteDeviceStats
-        function: mistapi.api.v1.sites.stats.getSiteDeviceStats(apisession, site_id=str(site_id), device_id=str(object_id)  )
+        function: mistapi.api.v1.sites.stats.getSiteDeviceStats(apisession, site_id=str(site_id), device_id=str(object_id))
     site_bgp:
       list:
         operationId: searchSiteBgpStats
-        function: mistapi.api.v1.sites.stats.searchSiteBgpStats(apisession, site_id=str(site_id), start=str(start_time), end=str(end_time), mac=str(object_id), limit=limit)
+        function: mistapi.api.v1.sites.stats.searchSiteBgpStats(apisession, site_id=str(site_id), start=str(start) if start else None, end=str(end) if end else None, mac=str(object_id) if object_id else None, limit=limit)
     site_ospf:
       list:
         operationId: searchSiteOspfStats
-        function: mistapi.api.v1.sites.stats.searchSiteOspfStats(apisession, site_id=str(site_id), start=str(start_time), end=str(end_time), mac=str(object_id), limit=limit)
+        function: mistapi.api.v1.sites.stats.searchSiteOspfStats(apisession, site_id=str(site_id), start=str(start) if start else None, end=str(end) if end else None, mac=str(object_id) if object_id else None, limit=limit)
     site_ports:
       list:
         operationId: searchSiteSwOrGwPorts
-        function: mistapi.api.v1.sites.stats.searchSiteSwOrGwPorts(apisession, site_id=str(site_id), mac=str(object_id), limit=limit)
+        function: mistapi.api.v1.sites.stats.searchSiteSwOrGwPorts(apisession, site_id=str(site_id), mac=str(object_id) if object_id else None, limit=limit)
 
 searchEvents:
   type: tool_consolidation
   tags: [events]
   description: |-
-    This tool can be used to search for events in an organization. You can specify a time range for the search using the `start_time` and `end_time` parameters, and you can also filter the search by event type using the `event_type` parameter
+    Search for events across an organization or site with flexible filtering options.
+
+    This tool queries events from various sources including devices, MX Edge instances, and clients. You can:
+    - Filter by time range using `start` and `end` (epoch seconds)
+    - Filter by event type (use `mist_get_constants` tool first to discover available event types)
+    - Apply source-specific filters (MAC address, text search, SSID, etc.)
+
+    IMPORTANT: Always specify an `event_type` to limit results. Use `mist_get_constants` with:
+    - `object_type=device_events` for device events
+    - `object_type=mxedge_events` for MX Edge events  
+    - `object_type=client_events` for WAN/wireless client events
+    - `object_type=nac_events` for NAC client events
   read_only_hint: true
   destructive_hint: false
   match_name: event_source
@@ -1929,15 +1658,7 @@ searchEvents:
             roaming,
             rogue,
           ]
-      description: |-
-        Source of events to search for. 
-        * `device`: events related to devices in the organization or site
-        * `mxedge`: events related to MX Edge devices in the organization or site
-        * `wan_client`: events related to WAN clients in the organization or site
-        * `wireless_client`: events related to wireless clients in the organization or site
-        * `nac_client`: events related to NAC clients in the organization or site
-        * `roaming`: events related to wireless client roaming in the site. This required `site_id` parameter is required
-        * `rogue`: events related to rogue devices in the site. This required `site_id` parameter is required
+      description: "Event source type: device, mxedge, wan_client, wireless_client, nac_client, roaming (requires site_id), or rogue (requires site_id)"
       required: true
     - name: org_id
       schema:
@@ -1945,26 +1666,16 @@ searchEvents:
         format: uuid
       description: ID of the organization to search for events in
       required: true
-    - name: start_time
-      schema:
-        type: string
-      description: Start time (epoch timestamp in seconds, or relative string like '-1d', '-1w')
-      required: false
-    - name: end_time
-      schema:
-        type: string
-      description: End time (epoch timestamp in seconds, or relative string like '-1d', '-2h', 'now')
-      required: false
     - name: event_type
       schema:
         type: string
-      description: Type of events to search for. The list of possible event types can be obtained with the `getConstants` tool
+      description: Comma-separated event types to filter by. The list of possible event types can be obtained with the `mist_get_constants` tool with `object_type=device_events` when `event_source` is `device`, `object_type=mxedge_events` when `event_source` is `mxedge`, `object_type=client_events` when `event_source` is `wan_client` or `wireless_client`, `object_type=nac_events` when `event_source` is `nac_client`
       required: false
     - name: site_id
       schema:
         type: string
         format: uuid
-      description: ID of the site to filter events by
+      description: Site ID (required for roaming/rogue events, optional for others)
       required: false
       required_if:
         event_source:
@@ -1973,143 +1684,162 @@ searchEvents:
     - name: mac
       schema:
         type: string
-        format: uuid
-      description: ID of the device to filter events by. Not applicable when searching for wireless client events
+      description: MAC address to filter by (device/WAN client/NAC client/rogue events only)
       required: false
     - name: text
       schema:
         type: string
-      description: Text to search for in the event details. Only applicable when searching for device events or nac client events
+      description: Text search in event details (device/NAC client events only)
       required: false
+      only_if:
+        event_source:
+          - device
+          - nac_client
     - name: ssid
       schema:
         type: string
-      description: SSID to filter wireless client events by. Only applicable when searching for wireless client events, nac client events, or rogue events
+      description: SSID filter (wireless_client/nac_client/rogue events only)
+      required: false
+      only_if:
+        event_source:
+          - wireless_client
+          - nac_client
+          - rogue
+    - name: start
+      schema:
+        type: integer
+      description: Start time (epoch timestamp in seconds)
+      required: false
+    - name: end
+      schema:
+        type: integer
+      description: End time (epoch timestamp in seconds)
       required: false
     - name: limit
       schema:
         type: integer
-        default: 10
+        default: 20
       description: Max number of results to return (max 1000)
       required: false
   requests:
     device:
       site_id:
         operationId: searchSiteDeviceEvents
-        function: mistapi.api.v1.sites.devices.searchSiteDeviceEvents(apisession, site_id=str(site_id), start=str(start_time) if start_time else None, end=str(end_time) if end_time else None, type=str(event_type) if event_type else None,  mac=str(mac) if mac else None, text=str(text) if text else None, limit=limit)
+        function: mistapi.api.v1.sites.devices.searchSiteDeviceEvents(apisession, site_id=str(site_id), start=str(start) if start else None, end=str(end) if end else None, type=str(event_type) if event_type else None,  mac=str(mac) if mac else None, text=str(text) if text else None, limit=limit)
       org_id:
         operationId: searchOrgDeviceEvents
-        function: mistapi.api.v1.orgs.devices.searchOrgDeviceEvents(apisession, org_id=str(org_id), start=str(start_time) if start_time else None, end=str(end_time) if end_time else None, type=str(event_type) if event_type else None, mac=str(mac) if mac else None, text=str(text) if text else None, limit=limit)
+        function: mistapi.api.v1.orgs.devices.searchOrgDeviceEvents(apisession, org_id=str(org_id), start=str(start) if start else None, end=str(end) if end else None, type=str(event_type) if event_type else None, mac=str(mac) if mac else None, text=str(text) if text else None, limit=limit)
     mxedge:
       site_id:
         operationId: mxedges.searchSiteMistEdgeEvents
-        function: mistapi.api.v1.sites.mxedges.searchSiteMistEdgeEvents(apisession, site_id=str(site_id), start=str(start_time) if start_time else None, end=str(end_time) if end_time else None, type=str(event_type) if event_type else None, mxedge_id=f"00000000-0000-0000-1000-{str(mac)}" if mac else None, limit=limit)
+        function: mistapi.api.v1.sites.mxedges.searchSiteMistEdgeEvents(apisession, site_id=str(site_id), start=str(start) if start else None, end=str(end) if end else None, type=str(event_type) if event_type else None, mxedge_id=f"00000000-0000-0000-1000-{str(mac)}" if mac else None, limit=limit)
       org_id:
         operationId: searchOrgMistEdgeEvents
-        function: mistapi.api.v1.orgs.mxedges.searchOrgMistEdgeEvents(apisession, org_id=str(org_id), start=str(start_time) if start_time else None, end=str(end_time) if end_time else None, type=str(event_type) if event_type else None, mxedge_id=f"00000000-0000-0000-1000-{str(mac)}" if mac else None, limit=limit)
+        function: mistapi.api.v1.orgs.mxedges.searchOrgMistEdgeEvents(apisession, org_id=str(org_id), start=str(start) if start else None, end=str(end) if end else None, type=str(event_type) if event_type else None, mxedge_id=f"00000000-0000-0000-1000-{str(mac)}" if mac else None, limit=limit)
     wan_client:
       site_id:
         operationId: searchSiteWanClientEvents
-        function: mistapi.api.v1.sites.wan_clients.searchSiteWanClientEvents(apisession, site_id=str(site_id), start=str(start_time) if start_time else None, end=str(end_time) if end_time else None, type=str(event_type) if event_type else None, mac=str(mac) if mac else None, limit=limit)
+        function: mistapi.api.v1.sites.wan_clients.searchSiteWanClientEvents(apisession, site_id=str(site_id), start=str(start) if start else None, end=str(end) if end else None, type=str(event_type) if event_type else None, mac=str(mac) if mac else None, limit=limit)
       org_id:
         operationId: searchOrgWanClientEvents
-        function: mistapi.api.v1.orgs.wan_clients.searchOrgWanClientEvents(apisession, org_id=str(org_id), start=str(start_time) if start_time else None, end=str(end_time) if end_time else None, type=str(event_type) if event_type else None, mac=str(mac) if mac else None, limit=limit)
+        function: mistapi.api.v1.orgs.wan_clients.searchOrgWanClientEvents(apisession, org_id=str(org_id), start=str(start) if start else None, end=str(end) if end else None, type=str(event_type) if event_type else None, mac=str(mac) if mac else None, limit=limit)
     wireless_client:
       site_id:
         operationId: searchSiteWirelessClientEvents
-        function: mistapi.api.v1.sites.clients.searchSiteWirelessClientEvents(apisession, site_id=str(site_id), start=str(start_time) if start_time else None, end=str(end_time) if end_time else None, type=str(event_type) if event_type else None, ssid=str(ssid) if ssid else None, limit=limit)
+        function: mistapi.api.v1.sites.clients.searchSiteWirelessClientEvents(apisession, site_id=str(site_id), start=str(start) if start else None, end=str(end) if end else None, type=str(event_type) if event_type else None, ssid=str(ssid) if ssid else None, limit=limit)
       org_id:
         operationId: searchOrgWirelessClientEvents
-        function: mistapi.api.v1.orgs.clients.searchOrgWirelessClientEvents(apisession, org_id=str(org_id), start=str(start_time) if start_time else None, end=str(end_time) if end_time else None, type=str(event_type) if event_type else None, ssid=str(ssid) if ssid else None, limit=limit)
+        function: mistapi.api.v1.orgs.clients.searchOrgWirelessClientEvents(apisession, org_id=str(org_id), start=str(start) if start else None, end=str(end) if end else None, type=str(event_type) if event_type else None, ssid=str(ssid) if ssid else None, limit=limit)
     nac_client:
       site_id:
         operationId: searchSiteNacClientEvents
-        function: mistapi.api.v1.sites.nac_clients.searchSiteNacClientEvents(apisession, site_id=str(site_id), start=str(start_time) if start_time else None, end=str(end_time) if end_time else None, type=str(event_type) if event_type else None, mac=str(mac) if mac else None, text=str(text) if text else None, ssid=str(ssid) if ssid else None, limit=limit)
+        function: mistapi.api.v1.sites.nac_clients.searchSiteNacClientEvents(apisession, site_id=str(site_id), start=str(start) if start else None, end=str(end) if end else None, type=str(event_type) if event_type else None, mac=str(mac) if mac else None, text=str(text) if text else None, ssid=str(ssid) if ssid else None, limit=limit)
       org_id:
         operationId: searchOrgNacClientEvents
-        function: mistapi.api.v1.orgs.nac_clients.searchOrgNacClientEvents(apisession, org_id=str(org_id), start=str(start_time) if start_time else None, end=str(end_time) if end_time else None, type=str(event_type) if event_type else None, mac=str(mac) if mac else None, text=str(text) if text else None, ssid=str(ssid) if ssid else None, limit=limit)
+        function: mistapi.api.v1.orgs.nac_clients.searchOrgNacClientEvents(apisession, org_id=str(org_id), start=str(start) if start else None, end=str(end) if end else None, type=str(event_type) if event_type else None, mac=str(mac) if mac else None, text=str(text) if text else None, ssid=str(ssid) if ssid else None, limit=limit)
     roaming:
       site_id:
         operationId: listSiteRoamingEvents
-        function: mistapi.api.v1.sites.events.listSiteRoamingEvents(apisession, site_id=str(site_id), start=str(start_time) if start_time else None, end=str(end_time) if end_time else None, type=str(event_type) if event_type else None, limit=limit)
+        function: mistapi.api.v1.sites.events.listSiteRoamingEvents(apisession, site_id=str(site_id), start=str(start) if start else None, end=str(end) if end else None, type=str(event_type) if event_type else None, limit=limit)
     rogue:
       site_id:
         operationId: searchSiteRogueEvents
-        function: mistapi.api.v1.sites.rogues.searchSiteRogueEvents(apisession, site_id=str(site_id), start=str(start_time) if start_time else None, end=str(end_time) if end_time else None, type=str(event_type) if event_type else None, ssid=str(ssid) if ssid else None, ap_mac=str(mac) if mac else None, limit=limit)
+        function: mistapi.api.v1.sites.rogues.searchSiteRogueEvents(apisession, site_id=str(site_id), start=str(start) if start else None, end=str(end) if end else None, type=str(event_type) if event_type else None, ssid=str(ssid) if ssid else None, ap_mac=str(mac) if mac else None, limit=limit)
 
-searchDevices:
-  type: tool_consolidation
-  tags: [devices]
-  description: |-
-    This tool can be used to search for devices in an organization or site. 
-    You can filter the search by device type, device name, or MAC address using the `device_type`, `name`, and `mac` parameters, respectively
-    IMPORTANT: this tool only returns devices that are currently connected to Mist
-  read_only_hint: true
-  destructive_hint: false
-  parameters:
-    - name: scope
-      schema:
-        type: string
-        enum: [org, site]
-      description: Whether to search for devices in the entire organization or a specific site. If `site` is selected, the `site_id` parameter is required
-      required: true
-    - name: org_id
-      schema:
-        type: string
-        format: uuid
-      description: ID of the organization to search for devices in
-      required: true
-    - name: site_id
-      schema:
-        type: string
-        format: uuid
-      description: ID of the site to search for devices in
-      required: false
-      required_if:
-        scope:
-          - site
-    - name: device_type
-      schema:
-        type: string
-        enum: [ap, switch, gateway]
-      description: Type of device to search for
-      required: false
-    - name: hostname
-      schema:
-        type: string
-      description: Hostname of the device to search for. Supports partial matches
-      required: false
-    - name: mac
-      schema:
-        type: string
-      description: MAC address of the device to search for
-      required: false
-    - name: model
-      schema:
-        type: string
-      description: Model of the device to search for
-      required: false
-    - name: limit
-      schema:
-        type: integer
-        default: 10
-      description: Max number of results to return (max 1000)
-      required: false
-  match_name: scope
-  requests:
-    list:
-      org_id:
-        operationId: searchOrgDevices
-        function: mistapi.api.v1.orgs.devices.searchOrgDevices(apisession, org_id=str(org_id), type=str(device_type) if device_type else None, hostname=str(hostname) if hostname else None, mac=str(mac) if mac else None, model=str(model) if model else None, limit=limit )
-      site_id:
-        operationId: searchSiteDevices
-        function: mistapi.api.v1.sites.devices.searchSiteDevices(apisession, site_id=str(site_id), type=str(device_type) if device_type else None, hostname=str(hostname) if hostname else None, mac=str(mac) if mac else None, model=str(model) if model else None, limit=limit )
+# searchDevices:
+#   type: tool_consolidation
+#   tags: [devices]
+#   description: |-
+#     This tool can be used to search for devices in an organization or site.
+#     You can filter the search by device type, device name, or MAC address using the `device_type`, `name`, and `mac` parameters, respectively
+#     IMPORTANT: this tool only returns devices that are currently connected to Mist
+#   read_only_hint: true
+#   destructive_hint: false
+#   parameters:
+#     - name: scope
+#       schema:
+#         type: string
+#         enum: [org, site]
+#       description: Whether to search for devices in the entire organization or a specific site. If `site` is selected, the `site_id` parameter is required
+#       required: true
+#     - name: org_id
+#       schema:
+#         type: string
+#         format: uuid
+#       description: ID of the organization to search for devices in
+#       required: true
+#     - name: site_id
+#       schema:
+#         type: string
+#         format: uuid
+#       description: ID of the site to search for devices in
+#       required: false
+#       required_if:
+#         scope:
+#           - site
+#     - name: device_type
+#       schema:
+#         type: string
+#         enum: [ap, switch, gateway]
+#       description: Type of device to search for
+#       required: false
+#     - name: hostname
+#       schema:
+#         type: string
+#       description: Hostname of the device to search for. Supports partial matches
+#       required: false
+#     - name: mac
+#       schema:
+#         type: string
+#       description: MAC address of the device to search for
+#       required: false
+#     - name: model
+#       schema:
+#         type: string
+#       description: Model of the device to search for
+#       required: false
+#     - name: limit
+#       schema:
+#         type: integer
+#         default: 20
+#       description: Max number of results to return (max 1000)
+#       required: false
+#   match_name: scope
+#   requests:
+#     org:
+#       list:
+#         operationId: searchOrgDevices
+#         function: mistapi.api.v1.orgs.devices.searchOrgDevices(apisession, org_id=str(org_id), type=str(device_type) if device_type else None, hostname=str(hostname) if hostname else None, mac=str(mac) if mac else None, model=str(model) if model else None, limit=limit )
+#     site:
+#       list:
+#         operationId: searchSiteDevices
+#         function: mistapi.api.v1.sites.devices.searchSiteDevices(apisession, site_id=str(site_id), type=str(device_type) if device_type else None, hostname=str(hostname) if hostname else None, mac=str(mac) if mac else None, model=str(model) if model else None, limit=limit )
 
 searchGuestAuthorization:
   type: tool_consolidation
   tags: [clients]
   description: |-
-    This tool can be used to search for guest authorization entries in an organization or site
+    Search for guest authorization entries in an organization or site
   read_only_hint: true
   destructive_hint: false
   parameters:
@@ -2157,17 +1887,18 @@ searchGuestAuthorization:
       required: false
     - name: start
       schema:
-        type: string
-      description: Start time (epoch timestamp in seconds, or relative string like '-1d', '-1w') to filter guest authorization entries by
+        type: integer
+      description: Start time (epoch timestamp in seconds)
       required: false
     - name: end
       schema:
-        type: string
-      description: End time to filter guest authorization entries by
+        type: integer
+      description: End time (epoch timestamp in seconds)
+      required: false
     - name: limit
       schema:
         type: integer
-        default: 10
+        default: 20
       description: Max number of results to return (max 1000)
       required: false
   match_name: scope
@@ -2176,23 +1907,23 @@ searchGuestAuthorization:
     org:
       list:
         operationId: searchOrgGuestAuthorization
-        function: mistapi.api.v1.orgs.guests.searchOrgGuestAuthorization(apisession,org_id=str(org_id),wlan_id=str(wlan_id) if wlan_id else None,auth_method=auth_method if auth_method else None,ssid=ssid if ssid else None,start=start if start else None,end=end if end else None, limit=limit )
+        function: mistapi.api.v1.orgs.guests.searchOrgGuestAuthorization(apisession,org_id=str(org_id),wlan_id=str(wlan_id) if wlan_id else None,auth_method=auth_method if auth_method else None,ssid=ssid if ssid else None,start=str(start) if start else None,end=str(end) if end else None, limit=limit )
       get:
         operationId: getOrgGuestAuthorization
         function: mistapi.api.v1.orgs.guests.getOrgGuestAuthorization(apisession, org_id=str(org_id), guest_mac=str(guest_mac) )
     site:
       list:
         operationId: searchSiteGuestAuthorization
-        function: mistapi.api.v1.sites.guests.searchSiteGuestAuthorization(apisession, site_id=str(site_id), wlan_id=str(wlan_id) if wlan_id else None, auth_method=auth_method if auth_method else None, ssid=ssid if ssid else None, start=start if start else None, end=end if end else None, limit=limit )
+        function: mistapi.api.v1.sites.guests.searchSiteGuestAuthorization(apisession, site_id=str(site_id), wlan_id=str(wlan_id) if wlan_id else None, auth_method=auth_method if auth_method else None, ssid=ssid if ssid else None, start=str(start) if start else None, end=str(end) if end else None, limit=limit )
       get:
         operationId: getSiteGuestAuthorization
         function: mistapi.api.v1.sites.guests.getSiteGuestAuthorization(apisession, site_id=str(site_id), guest_mac=str(guest_mac) )
 
-getInfo:
+getOrgOrSiteInfo:
   type: tool_consolidation
   tags: [info]
   description: |-
-    This tool can be used to search information about the organizations or sites
+    Search information about the organizations or sites
   read_only_hint: true
   destructive_hint: false
   parameters:
@@ -2229,11 +1960,11 @@ getInfo:
         operationId: getSiteInfo
         function: mistapi.api.v1.sites.sites.getSiteInfo(apisession, site_id=str(site_id) )
 
-listAuditLogs:
+searchAuditLogs:
   type: tool_consolidation
   tags: [events]
   description: |-
-    This tool can be used to retrieve audit logs for the current account or an organization
+    Search audit logs for the current account or an organization
   read_only_hint: true
   destructive_hint: false
   match_name: scope
@@ -2253,44 +1984,45 @@ listAuditLogs:
       required_if:
         scope:
           - org
-    - name: start_time
-      schema:
-        type: string
-      description: Start time (epoch timestamp in seconds, or relative string like '-1d', '-1w')
-      required: false
-    - name: end_time
-      schema:
-        type: string
-      description: End time (epoch timestamp in seconds, or relative string like '-1d', '-2h', 'now')
-      required: false
-    - name: limit
+    - name: start
       schema:
         type: integer
-        default: 10
-      description: Max number of results to return (max 1000)
+      description: Start time (epoch timestamp in seconds)
+      required: false
+    - name: end
+      schema:
+        type: integer
+      description: End time (epoch timestamp in seconds)
       required: false
     - name: message
       schema:
         type: string
       description: Message to filter audit logs by (partial search)
       required: false
+    - name: limit
+      schema:
+        type: integer
+        default: 20
+      description: Max number of results to return (max 1000)
+      required: false
   requests:
     self:
       list:
         operationId: listSelfAuditLogs
-        function: mistapi.api.v1.self.logs.listSelfAuditLogs(apisession, start=str(start_time) if start_time else None, end=str(end_time) if end_time else None, message=str(message) if message else None, limit=limit )
+        function: mistapi.api.v1.self.logs.listSelfAuditLogs(apisession, start=str(start) if start else None, end=str(end) if end else None, message=str(message) if message else None, limit=limit )
     org:
       list:
         operationId: listOrgAuditLogs
-        function: mistapi.api.v1.orgs.logs.listOrgAuditLogs(apisession, org_id=str(org_id), start=str(start_time) if start_time else None, end=str(end_time) if end_time else None, message=str(message) if message else None, limit=limit )
+        function: mistapi.api.v1.orgs.logs.listOrgAuditLogs(apisession, org_id=str(org_id), start=str(start) if start else None, end=str(end) if end else None, message=str(message) if message else None, limit=limit )
 
-searchOrgClient:
+searchClient:
   type: tool_consolidation
   tags: [clients]
   description: |-
-    This tool can be used to search for clients in an organization or site. 
-    You can filter the search by client type, client name, or MAC address using the `client_type`, `name`, and `mac` parameters, respectively. 
-    IMPORTANT:  Use wildcard (`*`) before or after the value for partial search when applicable.
+    Search for clients across an organization or specific site. 
+    Supports searching by client type (WAN, wired, wireless, NAC), MAC address, hostname, IP address, and more.
+    Use wildcards (*) for partial matches on MAC address, hostname, IP, and text fields.
+    Different client types support different filter parameters - the tool will validate compatibility.
   read_only_hint: true
   destructive_hint: false
   match_name: client_type
@@ -2299,7 +2031,7 @@ searchOrgClient:
       schema:
         type: string
         enum: [wired, wireless, wan, nac]
-      description: Type of client to search for
+      description: "Type of client: WAN, wired, wireless, or NAC"
       required: true
     - name: org_id
       schema:
@@ -2311,58 +2043,65 @@ searchOrgClient:
       schema:
         type: string
         format: uuid
-      description: ID of the site to search for clients in
+      description: Site ID for site-level search (optional)
       required: false
     - name: device_mac
       schema:
         type: string
-      description: MAC address of the device the client is connected to. Not applicable when searching for wan or nac clients
+      description: Partial / full MAC Address of the Access Point or the Switch. Use `prefix*` for prefix search or `*substring*` for contains search (e.g. `aabbcc*` and `*bbcc*` match `aabbccddeeff`). Suffix-only wildcards (e.g. `*bccddeeff`) are not supported
       required: false
     - name: band
       schema:
         type: string
         enum: ["24", "5", "6"]
-      description: 802.11 Band the client is connected on. Only applicable when searching for wireless clients
+      description: 802.11 band (24 or 5 or 6 GHz). Wireless clients only
       required: false
+      only_if:
+        client_type:
+          - wireless
     - name: ssid
       schema:
         type: string
-      description: SSID the client is connected to. Only applicable when searching for wireless or nac clients
+      description: SSID name. Wireless or NAC clients only
       required: false
+      only_if:
+        client_type:
+          - wireless
+          - nac
     - name: mac
       schema:
         type: string
-      description: Partial / full MAC address
+      description: Partial / full Client MAC Address. Use `prefix*` for prefix search or `*substring*` for contains search (e.g. `aabbcc*` and `*bbcc*` match `aabbccddeeff`). Suffix-only wildcards (e.g. `*bccddeeff`) are not supported
       required: false
     - name: hostname
       schema:
         type: string
-      description: Partial / full hostname. Not applicable when searching for wan and wired clients
+      description: Partial / full Client hostname. Use `prefix*` for prefix search or `*substring*` for contains search (e.g. `everest*` and `*rest*` match `my-everest-client`). Suffix-only wildcards (e.g. `*everest`) are not supported. Not applicable for WAN or wired clients
       required: false
     - name: ip
       schema:
         type: string
-      description: IP address. Not applicable when searching for nac clients
+      description: Partial / full Client IP Address.  Use `prefix*` for prefix search or `*substring*` for contains search (e.g. `10.100.10.*` and  `*100.10.*` match `10.100.10.54`). Suffix-only wildcards (e.g. `*.54`) are not supported. Not applicable for NAC clients
       required: false
     - name: text
       schema:
         type: string
-      description: Text to search for in the client details. Not applicable when searching for wan clients
+      description: Free text search in client details (supports * wildcard). Not applicable for WAN clients
       required: false
     - name: start
       schema:
-        type: string
-      description: Start time (epoch timestamp in seconds, or relative string like '-1d', '-1w')
+        type: integer
+      description: Start time (epoch timestamp in seconds)
       required: false
     - name: end
       schema:
-        type: string
-      description: End time
+        type: integer
+      description: End time (epoch timestamp in seconds)
       required: false
     - name: limit
       schema:
         type: integer
-        default: 10
+        default: 20
       description: Max number of results to return (max 1000)
       required: false
   requests:
@@ -2382,3 +2121,458 @@ searchOrgClient:
       list:
         operationId: searchOrgNacClients
         function: mistapi.api.v1.orgs.nac_clients.searchOrgNacClients(apisession, org_id=str(org_id), site_id=str(site_id) if site_id else None, ssid=str(ssid) if ssid else None, mac=str(mac) if mac else None, hostname=str(hostname) if hostname else None, text=str(text) if text else None, start=str(start) if start else None, end=str(end) if end else None, limit=limit )
+
+listRogueDevices:
+  type: tool_consolidation
+  tags: [sites_rogues]
+  description: |-
+    Retrieve a list of rogue devices (APs or clients) for a site, with optional filters for rogue AP type and time range
+  read_only_hint: true
+  destructive_hint: false
+  match_name: rogue_type
+  parameters:
+    - name: site_id
+      schema:
+        type: string
+        format: uuid
+      description: ID of the site to retrieve rogue devices for
+      required: true
+    - name: rogue_type
+      schema:
+        type: string
+        enum: [ap, client]
+      description: Type of rogue device to filter by
+      required: true
+    # - name: rogue_bssid
+    #   schema:
+    #     type: string
+    #   description: BSSID of the rogue device to filter by. Only applicable when filtering for rogue APs
+    #   required: false
+    - name: rogue_ap_type
+      schema:
+        type: string
+        enum: [honeypot, lan, others, spoof]
+      description: Type of rogue AP to filter by. Only applicable when filtering for rogue APs
+      required: false
+      only_if:
+        rogue_type:
+          - ap
+    - name: start
+      schema:
+        type: integer
+      description: Start time (epoch timestamp in seconds)
+      required: false
+    - name: end
+      schema:
+        type: integer
+      description: End time (epoch timestamp in seconds)
+      required: false
+    - name: limit
+      schema:
+        type: integer
+        default: 20
+      description: Max number of results to return (max 1000)
+      required: false
+  requests:
+    ap:
+      list:
+        operationId: listSiteRogueAPs
+        function: mistapi.api.v1.sites.insights.listSiteRogueAPs(apisession, site_id=str(site_id), type=rogue_ap_type.value if rogue_ap_type else None, limit=limit, start=str(start) if start else None, end=str(end) if end else None )
+      # get:
+      #   operationId: getSiteRogueAP
+      #   function: mistapi.api.v1.sites.rogues.getSiteRogueAP(apisession, site_id=str(site_id), rogue_bssid=rogue_bssid)
+    client:
+      list:
+        operationId: listSiteRogueClients
+        function: mistapi.api.v1.sites.insights.listSiteRogueClients(apisession, site_id=str(site_id), limit=limit, start=str(start) if start else None, end=str(end) if end else None )
+
+listSiteSleInfo:
+  type: tool_consolidation
+  tags: [sles]
+  description: List SLE metadata for a site scope. Use metrics to list available SLE metrics for a given scope, or classifiers to list the classifiers available for a specific metric.
+  read_only_hint: true
+  destructive_hint: false
+  match_name: query_type
+  parameters:
+    - name: site_id
+      schema:
+        type: string
+        format: uuid
+      description: Site ID
+      required: true
+    - name: query_type
+      schema:
+        type: string
+        enum: [metrics, classifiers]
+      description: "Type of metadata to retrieve: metrics returns the list of available SLE metrics for the given scope; classifiers returns the list of classifiers for a specific metric (requires metric parameter)"
+      required: true
+    - name: scope
+      schema:
+        type: string
+        enum: [ap, client, gateway, site, switch]
+      description: "Scope of the SLE data: site, ap, client, gateway, or switch"
+      required: true
+    - name: scope_id
+      schema:
+        type: string
+      description: "ID of the scoped object: `site_id` if `scope=site`; `device_id` if `scope=ap`, `switch`, or `gateway`; `MAC address` if `scope=client`"
+      required: true
+    - name: metric
+      schema:
+        type: string
+      description: SLE metric name to retrieve classifiers for. Required when query_type is classifiers. Use query_type=metrics first to discover available metric names
+      required: false
+      required_if:
+        test:
+          - classifiers
+  requests:
+    metrics:
+      list:
+        operationId: listSiteSlesMetrics
+        function: mistapi.api.v1.sites.sle.listSiteSlesMetrics(apisession, site_id=str(site_id), scope=scope.value, scope_id=scope_id)
+    classifiers:
+      list:
+        operationId: listSiteSleMetricClassifiers
+        function: mistapi.api.v1.sites.sle.listSiteSleMetricClassifiers(apisession, site_id=str(site_id), scope=scope.value, scope_id=scope_id, metric=metric)
+
+searchAlarms:
+  type: tool_consolidation
+  tags: [events]
+  description: |-
+    Search for raised alarms in an organization or site with optional filtering. 
+      
+    Scopes:
+    - `org`: Search all alarms across the organization
+    - `site`: Search alarms in a specific site (requires `site_id`)
+    - `suppressed`: View temporarily disabled alarms across the organization
+
+    Alarm groups: `infrastructure` (network device/connectivity issues), `marvis` (AI-driven network detections), `security` (security events)
+
+    Common Marvis alarm types: `bad_cable`, `bad_wan_uplink`, `dns_failure`, `arp_failure`, `auth_failure`, `dhcp_failure`, `missing_vlan`, `negotiation_mismatch`, `port_flap`
+
+    For a complete list of alarm types, use `mist_get_constants` with `object_type=alarm_definitions`.
+  read_only_hint: true
+  destructive_hint: false
+  match_name: scope
+  parameters:
+    - name: org_id
+      schema:
+        type: string
+        format: uuid
+      description: Organization ID
+      required: true
+    - name: scope
+      schema:
+        type: string
+        enum: [org, site, suppressed]
+      description: "Search scope: `org` (organization-wide), `site` (specific site, requires site_id), or `suppressed` (disabled alarms)"
+      required: true
+    - name: site_id
+      schema:
+        type: string
+        format: uuid
+      description: Site ID. Can be used to filter alarms for a specific site. Required if `scope` is set to `site`
+      required: false
+      required_if:
+        scope:
+          - site
+    - name: group
+      schema:
+        type: string
+      description: "Only for org/site scope. Alarm group. enum: `infrastructure`, `marvis`, `security`.  The `marvis` group is used to retrieve AI-driven network issue detections."
+      only_if:
+        scope:
+          - org
+          - site
+    - name: severity
+      schema:
+        type: string
+      description: "Only for org/site scope.Severity of the alarm. enum: `critical`, `major`, `minor`, `warn`, `info`"
+      only_if:
+        scope:
+          - org
+          - site
+    - name: alarm_type
+      schema:
+        type: string
+      description: "Only for org/site scope. Comma separated list of types of the alarm (e.g., 'bad_cable,auth_failure'). IMPORTANT: use the `mist_get_constants` tool with `object_type=alarm_definitions`to get the list of possible alarm types"
+      only_if:
+        scope:
+          - org
+          - site
+    - name: acked
+      schema:
+        type: boolean
+      description: Only for org/site scope. Whether to filter for acknowledged (true) or unacknowledged (false) alarms
+      only_if:
+        scope:
+          - org
+          - site
+    - name: start
+      schema:
+        type: integer
+      description: Only for org/site scope. Start time (epoch timestamp in seconds)
+      required: false
+    - name: end
+      schema:
+        type: integer
+      description: Only for org/site scope. End time (epoch timestamp in seconds)
+      required: false
+    - name: limit
+      schema:
+        type: integer
+        default: 20
+      description: Only for org/site scope. Max number of results to return (max 1000)
+      required: false
+  requests:
+    org:
+      list:
+        operationId: searchOrgAlarms
+        function: mistapi.api.v1.orgs.alarms.searchOrgAlarms(apisession,org_id=str(org_id),group=group if group else None,severity=severity if severity else None,type=alarm_type if alarm_type else None,acked=acked if acked else None,start=str(start) if start else None,end=str(end) if end else None,limit=limit,)
+    site:
+      list:
+        operationId: searchSiteAlarms
+        function: mistapi.api.v1.sites.alarms.searchSiteAlarms(apisession,site_id=str(site_id),group=group if group else None,severity=severity if severity else None,type=alarm_type if alarm_type else None,acked=acked if acked else None,start=str(start) if start else None,end=str(end) if end else None,limit=limit,)
+    suppressed:
+      list:
+        operationId: listOrgSuppressedAlarms
+        function: mistapi.api.v1.orgs.alarmtemplates.listOrgSuppressedAlarms(apisession, org_id=str(org_id))
+
+searchDeviceConfigHistory:
+  type: tool_consolidation
+  tags: [configuration]
+  description: |-
+    Search for entries in device config history. 
+    This tool can be used to track configuration changes over time, useful for troubleshooting issues that started after a config change.
+  read_only_hint: true
+  destructive_hint: false
+  match_name: query_type
+  parameters:
+    - name: site_id
+      schema:
+        type: string
+        format: uuid
+      description: Site ID of the device to search config history for
+      required: true
+    - name: query_type
+      schema:
+        type: string
+        enum: [history, last_configs]
+      description: Whether to search for config history entries or just retrieve the last config entry for each device
+      required: true
+    - name: device_type
+      schema:
+        type: string
+        enum: [ap, switch, gateway]
+      description: Type of device to search config history for
+      required: true
+    - name: device_mac
+      schema:
+        type: string
+      description: MAC address of the device to search config history for
+      required: false
+    - name: start
+      schema:
+        type: integer
+      description: Start time (epoch timestamp in seconds)
+      required: false
+    - name: end
+      schema:
+        type: integer
+      description: End time (epoch timestamp in seconds)
+      required: false
+    - name: limit
+      schema:
+        type: integer
+        default: 20
+      description: Max number of results to return (max 1000)
+      required: false
+  requests:
+    history:
+      list:
+        operationId: searchSiteDeviceConfigHistory
+        function: mistapi.api.v1.sites.devices.searchSiteDeviceConfigHistory(apisession, site_id=str(site_id), type=device_type.value if device_type else None, mac=str(device_mac) if device_mac else None, start=str(start) if start else None, end=str(end) if end else None, limit=limit )
+    last_configs:
+      list:
+        operationId: searchSiteDeviceLastConfigs
+        function: mistapi.api.v1.sites.devices.searchSiteDeviceLastConfigs(apisession, site_id=str(site_id), device_type=device_type.value if device_type else None, mac=str(device_mac) if device_mac else None, start=str(start) if start else None, end=str(end) if end else None, limit=limit)
+
+searchNacUserMacs:
+  type: tool_consolidation
+  tags: [orgs_nac]
+  description: |-
+    Search for NAC user MAC addresses in an organization or site, with optional filters for associated SSID and time range. User MACs are used to perform MAC Authentication with Juniper Mist NAC.
+  read_only_hint: true
+  destructive_hint: false
+  if_filter: usermac_id
+  parameters:
+    - name: org_id
+      schema:
+        type: string
+        format: uuid
+      description: Organization ID to search for NAC endpoints in
+      required: true
+    - name: usermac_id
+      schema:
+        type: string
+      description: ID of the User MAC address to return details for. If specified, other filters are ignored and details for the specified User MAC address is returned if it exists
+      required: false
+    - name: mac
+      schema:
+        type: string
+      description: Partial / full Client MAC Address. Use `prefix*` for prefix search or `*substring*` for contains search (e.g. `aabbcc*` and `*bbcc*` match `aabbccddeeff`). Suffix-only wildcards (e.g. `*bccddeeff`) are not supported
+      required: false
+    - name: labels
+      schema:
+        type: array
+        items:
+          type: string
+      description: Comma separated list of labels to filter NAC endpoints by. A NAC endpoint must have all the specified labels to be included in the results
+      required: false
+    - name: limit
+      schema:
+        type: integer
+        default: 20
+      description: Max number of results to return (max 1000)
+      required: false
+  requests:
+    default:
+      list:
+        operationId: searchOrgUserMacs
+        function: mistapi.api.v1.orgs.usermacs.searchOrgUserMacs(apisession, org_id=str(org_id), mac=str(mac) if mac else None, labels=labels if labels else None, limit=limit )
+      get:
+        operationId: getOrgUserMac
+        function: mistapi.api.v1.orgs.usermacs.getOrgUserMac(apisession, org_id=str(org_id), usermac_id=str(usermac_id) )
+
+getOrgSle:
+  type: tool_consolidation
+  tags: [sles]
+  description: Get Org SLEs (all/worst sites, Mx Edges, ...). Use the `mist_get_insight_metrics` tool to get the list of available SLE metrics
+  read_only_hint: true
+  destructive_hint: false
+  parameters:
+    - name: org_id
+      schema:
+        type: string
+        format: uuid
+      description: Organization ID
+      required: true
+    - name: metric
+      schema:
+        type: string
+      description: Metric to look at. Use the `mist_get_insight_metrics` tool to get the list of available SLE metrics
+      required: true
+    - name: sle
+      schema:
+        type: string
+      description: Type of SLE data to retrieve for the organization sites. Use the `mist_get_insight_metrics` tool to get the list of available SLE metrics
+      required: false
+    - name: start
+      schema:
+        type: integer
+      description: Start time (epoch timestamp in seconds)
+      required: false
+    - name: end
+      schema:
+        type: integer
+      description: End time (epoch timestamp in seconds)
+      required: false
+    - name: limit
+      schema:
+        type: integer
+        default: 20
+      description: Max number of results to return (max 1000)
+      required: false
+  requests:
+    default:
+      get:
+        operationId: getOrgSle
+        function: mistapi.api.v1.orgs.insights.getOrgSle(apisession, org_id=str(org_id), metric=str(metric), sle=str(sle) if sle else None, start=str(start) if start else None, end=str(end) if end else None, limit=limit )
+
+getOrgSitesSle:
+  type: tool_consolidation
+  tags: [sles]
+  description: Get SLE summary for the organization sites.
+  read_only_hint: true
+  destructive_hint: false
+  parameters:
+    - name: org_id
+      schema:
+        type: string
+        format: uuid
+      description: Organization ID
+      required: true
+    - name: sle
+      schema:
+        type: string
+        enum: [wifi, wired, wan]
+      description: Type of SLE data to retrieve for the sites. Possible values are `wifi`, `wired`, and `wan`
+      required: true
+    - name: start
+      schema:
+        type: integer
+      description: Start time (epoch timestamp in seconds)
+      required: false
+    - name: end
+      schema:
+        type: integer
+      description: End time (epoch timestamp in seconds)
+      required: false
+    - name: limit
+      schema:
+        type: integer
+        default: 20
+      description: Max number of results to return (max 1000)
+      required: false
+  requests:
+    default:
+      get:
+        operationId: getOrgSitesSle
+        function: mistapi.api.v1.orgs.insights.getOrgSitesSle(apisession, org_id=str(org_id), sle=sle.value, start=str(start) if start else None, end=str(end) if end else None, limit=limit )
+
+troubleshoot:
+  type: tool_consolidation
+  tags: [marvis]
+  description: |-
+    Troubleshoot sites, devices, clients, and wired clients for maximum of last 7 days from current time. Use the `mist_search_client` tool to find a client MAC Address. Use the `mist_search_device` tool to find device MAC Address. **NOTE**: requires Marvis subscription license
+  read_only_hint: true
+  destructive_hint: false
+  parameters:
+    - name: org_id
+      schema:
+        type: string
+        format: uuid
+      description: ID of the organization to run the troubleshooting query for
+      required: true
+    - name: troubleshoot_type
+      schema:
+        type: string
+        enum: [wan, wired, wireless]
+      description: Type of troubleshooting query to run. Possible values are `wan`, `wired`, and `wireless`. If `wan` is selected, the query will troubleshoot the WAN. If `wired` is selected, the query will troubleshoot the wired network. If `wireless` is selected, the query will troubleshoot the wireless network.
+      required: true
+    - name: site_id
+      schema:
+        type: string
+        format: uuid
+      description: Used to troubleshoot a whole site. ID of the site to run the troubleshooting query for
+      required: false
+    - name: mac
+      schema:
+        type: string
+      description: Used to troubleshoot a specific client or device. MAC address of the client or device to run the troubleshooting query for. Not required if troubleshooting a whole site with `site_id`
+      required: false
+    - name: start
+      schema:
+        type: integer
+      description: Start time (epoch timestamp in seconds)
+      required: false
+    - name: end
+      schema:
+        type: integer
+      description: End time (epoch timestamp in seconds)
+      required: false
+  requests:
+    default:
+      get:
+        operationId: troubleshootOrg
+        function: mistapi.api.v1.orgs.troubleshoot.troubleshootOrg(apisession, org_id=str(org_id), site_id=str(site_id) if site_id else None, type=troubleshoot_type.value, mac=str(mac) if mac else None, start=str(start) if start else None, end=str(end) if end else None )

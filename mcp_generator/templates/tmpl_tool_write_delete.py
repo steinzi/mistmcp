@@ -10,12 +10,11 @@ TOOL_TEMPLATE_WRITE_DELETE = '''"""
 
 --------------------------------------------------------------------------------
 """
-import json
 import mistapi
 from fastmcp import Context
 from fastmcp.exceptions import ToolError
 from mistmcp.request_processor import get_apisession
-from mistmcp.response_processor import process_response
+from mistmcp.response_processor import process_response, handle_network_error
 from mistmcp.response_formatter import format_response
 
 from mistmcp.elicitation_processor import config_elicitation_handler
@@ -32,26 +31,28 @@ class Action_type(Enum):
     DELETE = "delete"
 
 @mcp.tool(
-    name = "{operationId}",
+    name = "mist_{operationId}",
     description = """{description}""",
     tags = {{"{tag}"}},
     annotations = {{
-        "title": "{operationId}",
+        "title": "{title}",
         "readOnlyHint": {readOnlyHint},
         "destructiveHint": {destructiveHint},
         "openWorldHint": True,
+        "idempotentHint": False,
     }},
 )
 async def {operationId}(
     action_type: Annotated[Action_type, Field(description="Whether the action is creating a new object, updating an existing one, or deleting an existing one. When updating or deleting, the object_id parameter must be provided.")],
-    {parameters}    ctx: Context|None = None,
+    {parameters}    ctx: Context,
     ) -> dict | list | str:
     \"\"\"{description}\"\"\"
 
     logger.debug("Tool {operationId} called")
+    logger.debug({input_parameters})
 
-    apisession, response_format = get_apisession()
-    
+    apisession, response_format = await get_apisession()
+
     action_wording = "create a new"
     if action_type == Action_type.UPDATE:
         if not object_id:
@@ -60,7 +61,7 @@ async def {operationId}(
                     "status_code": 400,
                     "message": "object_id parameter is required when action_type is 'update'."
                 }}
-            )  
+            )
         action_wording = "update an existing"
     elif action_type == Action_type.DELETE:
         if not object_id:
@@ -71,7 +72,7 @@ async def {operationId}(
                 }}
             )
         action_wording = "delete an existing"
-    
+
     if ctx:
         try:
             elicitation_response = await config_elicitation_handler(
@@ -90,8 +91,8 @@ async def {operationId}(
                     ),
                 }}
             ) from exc
-        
-        
+
+
         if elicitation_response.action == "decline":
             return {{"message": "Action declined by user."}}
         elif elicitation_response.action == "cancel":
